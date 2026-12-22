@@ -1,55 +1,20 @@
-import { fromView, rocks, type Point } from "./world.ts";
-
-export const items = ["oxygen", "water", "health"] as const;
-export type Item = (typeof items)[number];
-export const supplies = {
-  oxygen: { name: "Баллон", label: "Кислород", amount: 35, color: "#98ccff" },
-  water: { name: "Водяной плод", label: "Вода", amount: 40, color: "#73decd" },
-  health: { name: "Аптечка", label: "Здоровье", amount: 30, color: "#ffa28a" },
-};
-export const stackLimit = 4;
-export const reach = 1.65;
+import { rocks } from "./world.ts";
+import {
+  items,
+  pickups,
+  reach,
+  stackLimit,
+  supplies,
+  type Item,
+  type Pickup,
+} from "./supplies.ts";
+import { emptyBase, inside, powered, restoreBase } from "./base.ts";
+export * from "./supplies.ts";
 const rates = { oxygen: 0.28, water: 0.18, suffocation: 2, dehydration: 1 };
-export type Pickup = Point & { id: string; item: Item };
-
-// Stable IDs are persisted. Moving a prop must not respawn collected supplies.
-function place(item: Item, positions: [string, number, number][]): Pickup[] {
-  return positions.map(([id, u, v]) => ({ id, item, ...fromView(u, v) }));
-}
-export const pickups = [
-  ...place("oxygen", [
-    ["o1", 1.25, 0.5],
-    ["o2", -5, -6],
-    ["o3", -7, 6],
-    ["o4", 10, 7],
-    ["o5", 1, -13],
-    ["o6", -16, 1],
-    ["o7", 21, -4],
-    ["o8", 0, 16],
-    ["o9", 7, -17],
-    ["o10", -12, 16],
-  ]),
-  ...place("water", [
-    ["w1", -3, 1.3],
-    ["w2", 6, -8],
-    ["w3", -11, 0],
-    ["w4", 4, 8],
-    ["w5", -10, 9],
-    ["w6", 14, 14],
-    ["w7", -5, -12],
-    ["w8", 9, 1],
-  ]),
-  ...place("health", [
-    ["h1", 4, 1],
-    ["h2", -10, -10],
-    ["h3", 8, 14],
-    ["h4", -13, -11],
-  ]),
-];
-
 export function newGame() {
   return {
-    version: 1 as const,
+    version: 2 as const,
+    base: emptyBase(),
     player: { x: 0, z: 0 },
     vitals: { health: 76, oxygen: 68, water: 61 },
     bag: { oxygen: 0, water: 0, health: 0 },
@@ -61,6 +26,11 @@ export type Game = ReturnType<typeof newGame>;
 export function advance(game: Game, seconds: number) {
   const v = game.vitals;
   if (v.health <= 0) return;
+  if (inside(game) && powered(game)) {
+    v.oxygen = Math.min(100, v.oxygen + seconds * 4);
+    v.water = Math.min(100, v.water + seconds * 2);
+    return;
+  }
   v.oxygen = Math.max(0, v.oxygen - rates.oxygen * seconds);
   v.water = Math.max(0, v.water - rates.water * seconds);
   const damage =
@@ -85,8 +55,11 @@ export function nearest(game: Game) {
 
 export function collect(game: Game, id: string) {
   const p = nearest(game);
-  if (!p || p.id !== id || game.bag[p.item] >= stackLimit) return false;
-  game.bag[p.item]++;
+  if (!p || p.id !== id) return false;
+  if (p.item !== "alloy") {
+    if (game.bag[p.item] >= stackLimit) return false;
+    game.bag[p.item]++;
+  }
   game.taken.push(p.id);
   return true;
 }
@@ -115,7 +88,7 @@ function bounded(value: unknown, min: number, max: number): value is number {
 export function restore(raw: unknown): Game | null {
   if (
     !record(raw) ||
-    raw.version !== 1 ||
+    (raw.version !== 1 && raw.version !== 2) ||
     !record(raw.player) ||
     !record(raw.vitals) ||
     !record(raw.bag)
@@ -131,10 +104,19 @@ export function restore(raw: unknown): Game | null {
     new Set(ids).size !== ids.length
   )
     return null;
-  if (!ids.every((id) => pickups.some((p) => p.id === id))) return null;
+  if (
+    !ids.every((id) =>
+      pickups.some(
+        (p) => p.id === id && (raw.version === 2 || p.item !== "alloy"),
+      ),
+    )
+  )
+    return null;
   const result = newGame();
   result.player = { x, z };
   result.taken = [...ids];
+  // Version 1 predates construction. Only its original supply IDs are accepted above.
+  if (raw.version === 2 && !restoreBase(result, raw.base)) return null;
   for (const key of items) {
     const held = raw.bag[key],
       level = raw.vitals[key];
@@ -142,7 +124,7 @@ export function restore(raw: unknown): Game | null {
       (p) => p.item === key && ids.includes(p.id),
     ).length;
     if (
-      !bounded(held, 0, Math.min(found, stackLimit)) ||
+      !bounded(held, 0, Math.min(found - result.base.stock[key], stackLimit)) ||
       !Number.isInteger(held) ||
       !bounded(level, 0, 100)
     )

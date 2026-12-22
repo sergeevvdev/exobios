@@ -323,3 +323,108 @@ footer {
     white-space: normal;
   }
 }
+#camp {
+  position: absolute;
+  top: 118px;
+  left: 20px;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  pointer-events: none;
+}
+#metal {
+  font-size: 12px;
+  color: #ffce96;
+}
+#grid {
+  white-space: pre-line;
+  font-size: 12px;
+  line-height: 1.75;
+  color: #d4e5ef;
+}
+#operate {
+  color: #f7d8ac;
+}
+#planning {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  max-width: 96vw;
+}
+#catalog {
+  padding: 5px;
+  gap: 5px;
+}
+#catalog button {
+  box-shadow: none;
+  background: #ffffff08;
+  padding: 8px;
+}
+#catalog button[aria-pressed="true"],
+#build[aria-pressed="true"] {
+  border-color: #97ebda;
+  background: #21444a;
+}
+#catalog small {
+  color: #ffcb98;
+}
+#hint {
+  white-space: pre-line;
+  background: #101b29eb;
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.55;
+}
+#hint[data-invalid="true"] {
+  color: #ffbc9b;
+}
+#stock div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+#stock button {
+  font-size: 13px;
+  padding: 8px;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#bag button:disabled {
+  opacity: 1;
+}
+#leave {
+  width: 100%;
+  margin-top: 20px;
+}
+#warning,
+output {
+  top: auto;
+  bottom: 150px;
+  z-index: 2;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 750px) {
+  #camp {
+    top: 103px;
+    left: 8px;
+  }
+  #catalog button {
+    flex-wrap: wrap;
+    font-size: 12px;
+    justify-content: center;
+    max-width: 28vw;
+    gap: 3px;
+  }
+  #grid {
+    font-size: 11px;
+    padding: 6px;
+  }
+}

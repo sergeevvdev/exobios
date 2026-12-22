@@ -28,7 +28,7 @@ export function suit(scene: T.Scene) {
         new T.MeshStandardMaterial({ color, roughness: 0.65 }),
       );
     const geo = oval
-      ? new T.SphereGeometry(0.5, 16, 12)
+      ? new T.SphereGeometry(0.5, 12, 9)
       : new RoundedBoxGeometry(1, 1, 1, 1, 0.19);
     const mesh = new T.Mesh(geo, materials.get(color));
     mesh.scale.set(w, h, d);
@@ -43,52 +43,138 @@ export function suit(scene: T.Scene) {
   part(body, iron, 0, 1.28, 0.194, 0.31, 0.23, 0.08);
   part(body, amber, 0, 1.33, 0.24, 0.21, 0.045, 0.02);
   part(body, rubber, 0, 1.49, 0, 0.43, 0.12, 0.43);
-  part(body, ivory, 0, 1.73, 0.02, 0.56, 0.55, 0.57, true);
-  part(body, rubber, 0, 1.74, 0.123, 0.526, 0.427, 0.47, true);
-  const glass = part(body, 0x56372c, 0, 1.75, 0.166, 0.49, 0.36, 0.422, true);
-  glass.material.roughness = 0.21;
-  glass.material.metalness = 0.45;
-  part(
-    body,
-    0xffbb60,
+  // The head and the shell share a pivot above the pressure collar.
+  const head = new T.Group();
+  body.add(head);
+  head.position.set(0, 1.725, 0.026);
+  const skin = 0xeaa071,
+    shade = 0xb96248,
+    hair = 0x392631;
+  part(head, ivory, 0, 0, -0.061, 0.509, 0.516, 0.422, true);
+  part(head, rubber, 0, 0, 0.026, 0.467, 0.467, 0.334, true);
+  part(head, iron, 0, -0.166, 0.061, 0.41, 0.13, 0.32, true);
+  const glass = part(
+    head,
+    0xace3f3,
     0,
-    1.815,
-    0.269,
-    0.392,
-    0.082,
-    0.177,
+    0.003,
+    0.065,
+    0.445,
+    0.458,
+    0.502,
     true,
-  ).material.emissive.setHex(0x99501c);
-  part(body, amber, 0, 1.942, -0.05, 0.091, 0.119, 0.296, true);
+  );
+  Object.assign(glass.material, {
+    transparent: true,
+    opacity: 0.115,
+    roughness: 0.18,
+    depthWrite: false,
+  });
+  glass.castShadow = false;
+  // Sculpted brow, cheekbones and jaw remain readable through the clear dome.
+  const face = (
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) => part(head, c, x, y, z, w, h, d, true);
+  face(hair, 0, 0.034, 0.123, 0.336, 0.36, 0.25);
+  face(skin, 0, 0.016, 0.155, 0.31, 0.335, 0.245);
+  face(skin, 0, -0.064, 0.172, 0.252, 0.214, 0.19);
+  face(shade, 0, -0.128, 0.193, 0.162, 0.083, 0.11);
+  face(0xe69867, 0, -0.118, 0.21, 0.15, 0.082, 0.084);
+  face(0xf5b480, 0, -0.01, 0.268, 0.044, 0.091, 0.052);
+  face(0xfbb585, 0, -0.031, 0.277, 0.063, 0.035, 0.04);
+  face(0x883d39, 0, -0.085, 0.265, 0.089, 0.014, 0.011);
+  face(hair, -0.028, 0.154, 0.172, 0.26, 0.092, 0.151).rotation.z = 0.22;
+  for (const sign of [-1, 1]) {
+    face(hair, sign * 0.066, 0.068, 0.258, 0.097, 0.022, 0.026).rotation.z =
+      sign * 0.12;
+    face(0xffedcc, sign * 0.064, 0.029, 0.264, 0.065, 0.029, 0.013);
+    face(0x342531, sign * 0.061, 0.03, 0.272, 0.032, 0.033, 0.015);
+    face(hair, sign * 0.138, 0.068, 0.178, 0.047, 0.155, 0.106);
+    face(0xc97457, sign * 0.085, -0.04, 0.245, 0.067, 0.028, 0.021);
+    face(iron, sign * 0.225, -0.018, 0.001, 0.076, 0.184, 0.146);
+    face(amber, sign * 0.25, -0.018, 0.001, 0.043, 0.115, 0.09);
+  }
+  face(ivory, 0, -0.185, 0.142, 0.337, 0.067, 0.218);
+  part(body, 0xb7b6ac, 0, 1.128, 0, 0.445, 0.27, 0.39, true);
+  part(body, amber, 0, 1.004, 0.194, 0.12, 0.08, 0.048);
   part(body, iron, 0, 1.26, -0.275, 0.45, 0.63, 0.24);
   part(body, ivory, 0, 1.31, -0.39, 0.32, 0.41, 0.09);
   part(body, iron, -0.18, 1.71, -0.31, 0.026, 0.64, 0.026);
   for (let i = 0; i < 4; i++)
     part(body, rubber, 0, 1.19 + i * 0.055, -0.44, 0.2, 0.025, 0.02);
-  const joints: T.Group[] = [];
+  const limbs: {
+    s: number;
+    hip: T.Group;
+    knee: T.Group;
+    shoulder: T.Group;
+    elbow: T.Group;
+  }[] = [];
+  const joints = [head];
   for (const s of [-1, 1]) {
-    part(body, iron, s * 0.264, 1.708, 0, 0.081, 0.224, 0.19);
-    part(body, amber, s * 0.299, 1.708, 0, 0.029, 0.145, 0.116);
-    part(body, iron, s * 0.197, 1.23, 0.157, 0.055, 0.42, 0.07).rotation.z =
-      -s * 0.14;
+    part(body, iron, s * 0.181, 1.29, 0.156, 0.051, 0.37, 0.075).rotation.z =
+      -s * 0.18;
     part(body, amber, s * 0.213, 1.24, -0.32, 0.095, 0.47, 0.12);
-    const leg = new T.Group(),
-      arm = new T.Group();
-    body.add(leg, arm);
-    joints.push(leg, arm);
-    leg.position.set(s * 0.139, 0.89, 0);
-    arm.position.set(s * 0.327, 1.42, 0);
-    part(leg, iron, 0, -0.222, 0, 0.223, 0.48, 0.25, true);
-    part(leg, rubber, 0, -0.455, 0, 0.193, 0.225, 0.21);
-    part(leg, ivory, 0, -0.456, 0.09, 0.171, 0.179, 0.113);
-    part(leg, 0x808a97, 0, -0.614, 0, 0.186, 0.265, 0.196);
-    part(leg, amber, 0, -0.584, 0, 0.195, 0.059, 0.207);
-    part(leg, rubber, 0, -0.785, 0.044, 0.222, 0.21, 0.347);
-    part(arm, iron, 0, -0.228, 0, 0.182, 0.477, 0.212, true);
-    part(arm, ivory, 0, -0.05, 0, 0.233, 0.22, 0.268, true);
-    part(arm, amber, 0, -0.157, 0, 0.19, 0.076, 0.212);
-    part(arm, ivory, 0, -0.422, 0.061, 0.17, 0.247, 0.202).rotation.x = -0.44;
-    part(arm, rubber, 0, -0.567, 0.146, 0.16, 0.213, 0.197, true);
+    const hip = new T.Group(),
+      knee = new T.Group(),
+      shoulder = new T.Group(),
+      elbow = new T.Group();
+    hip.position.set(s * 0.124, 0.914, 0);
+    shoulder.position.set(s * 0.285, 1.4, 0);
+    knee.position.y = -0.421;
+    elbow.position.y = -0.327;
+    hip.add(knee);
+    shoulder.add(elbow);
+    body.add(hip, shoulder);
+    joints.push(hip, knee, shoulder, elbow);
+    limbs.push({ s, hip, knee, shoulder, elbow });
+    // Padded textile folds over the joints, reinforced knees and soft gloves.
+    const cloth = 0xc6c4ba;
+    part(hip, cloth, 0, -0.208, 0, 0.244, 0.559, 0.275, true);
+    part(hip, iron, s * 0.08, -0.209, 0, 0.099, 0.18, 0.186);
+    part(hip, amber, s * 0.116, -0.18, 0, 0.041, 0.046, 0.169);
+    part(knee, iron, 0, 0, 0, 0.2, 0.2, 0.208, true);
+    part(knee, 0x778698, 0, 0, 0.079, 0.177, 0.177, 0.109, true);
+    part(knee, ivory, 0, -0.188, 0, 0.208, 0.401, 0.224, true);
+    part(knee, iron, 0, -0.338, 0, 0.203, 0.193, 0.226, true);
+    part(knee, rubber, 0, -0.439, 0.049, 0.204, 0.106, 0.342);
+    part(knee, iron, 0, -0.389, 0.062, 0.214, 0.14, 0.338, true);
+    part(shoulder, ivory, 0, -0.12, 0, 0.21, 0.46, 0.232, true);
+    part(shoulder, amber, 0, -0.117, 0, 0.212, 0.064, 0.234, true);
+    part(elbow, cloth, 0, 0, 0, 0.172, 0.21, 0.183, true);
+    part(elbow, ivory, 0, -0.136, 0, 0.186, 0.31, 0.194, true);
+    part(elbow, iron, 0, -0.246, 0, 0.161, 0.077, 0.166, true);
+    part(elbow, 0x45495b, 0, -0.327, 0, 0.131, 0.194, 0.158, true);
+    part(elbow, rubber, -s * 0.056, -0.318, 0.05, 0.058, 0.116, 0.085, true);
+    for (const i of [0, 1, 2]) {
+      part(
+        hip,
+        cloth,
+        0,
+        -0.31 - i * 0.036,
+        0,
+        0.215 - i * 0.009,
+        0.091,
+        0.246 - i * 0.01,
+        true,
+      ).rotation.z = 0.16 * s;
+      part(
+        shoulder,
+        cloth,
+        0,
+        -0.226 - i * 0.035,
+        0,
+        0.19 - i * 0.008,
+        0.09,
+        0.207 - i * 0.009,
+        true,
+      ).rotation.z = -0.19 * s;
+    }
   }
   // One vertex-coloured draw per rigid segment, retaining the reflective visor.
   const fabric = new T.MeshStandardMaterial({
@@ -155,20 +241,39 @@ export function suit(scene: T.Scene) {
     }
   });
   root.add(ghost);
-  let phase = 0;
+  const originals: T.Object3D[] = [],
+    copies: T.Object3D[] = [];
+  body.traverse((o) => {
+    if (o instanceof T.Group) originals.push(o);
+  });
+  ghost.traverse((o) => {
+    if (o instanceof T.Group) copies.push(o);
+  });
+  let phase = 0,
+    stride = 0,
+    breath = 0;
   return {
     root,
-    animate(distance: number) {
-      phase += distance * 4.2;
-      const swing = distance ? Math.sin(phase) * 0.52 : 0;
-      body.position.y = Math.abs(swing) * 0.105;
-      ghost.position.y = body.position.y;
-      joints.forEach(
-        (joint, i) => (joint.rotation.x = swing * [1, -0.77, -1, 0.77][i]),
-      );
-      ghost.children.forEach((child, i) =>
-        child.rotation.copy(body.children[i].rotation),
-      );
+    animate(distance: number, dt: number) {
+      phase += distance * 3.86;
+      breath += dt * 2.35;
+      stride +=
+        ((distance > 0.0001 ? 1 : 0) - stride) * (1 - Math.exp(-17 * dt));
+      body.position.y = stride * (0.034 * Math.cos(phase * 2) - 0.018);
+      body.rotation.y = 0.097 * Math.sin(phase) * stride;
+      head.rotation.x = -0.325 + 0.025 * Math.sin(breath) + stride * 0.17;
+      head.rotation.y = -body.rotation.y + 0.075 * Math.sin(breath * 0.53);
+      for (const { s, hip, knee, shoulder, elbow } of limbs) {
+        const swing = s * Math.sin(phase) * stride;
+        const lift = Math.max(0, s * Math.cos(phase)) * stride;
+        hip.rotation.x = -swing * 0.52 - 0.39 * lift - 0.055;
+        knee.rotation.x = 0.11 + 0.87 * lift;
+        shoulder.rotation.x = 0.19 + 0.42 * swing;
+        shoulder.rotation.z = s * (0.072 + 0.019 * Math.cos(breath));
+        elbow.rotation.x = -0.44 - 0.19 * stride + 0.21 * swing;
+      }
+      ghost.position.copy(body.position);
+      copies.forEach((g, i) => g.rotation.copy(originals[i].rotation));
     },
   };
 }

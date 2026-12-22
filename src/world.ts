@@ -55,6 +55,7 @@ export function move(
   back: number,
   angle: number,
   free: boolean,
+  obstacles: (Point & { r: number })[] = [],
 ) {
   const scale =
     ((free ? 8 : 3.6) * step) / Math.max(1, Math.hypot(right, back));
@@ -64,14 +65,20 @@ export function move(
   p.x = clamp(p.x + scale * (right * c + back * s));
   p.z = clamp(p.z + scale * (back * c - right * s));
   if (free) return;
-  for (let pass = 0; pass < 3; pass++)
-    for (const b of rocks) {
-      const dx = p.x - b.x,
-        dz = p.z - b.z,
-        r = b.r + 0.31;
-      if (dx * dx + dz * dz >= r * r) continue;
-      const k = r / Math.hypot(dx, dz);
-      p.x = b.x + dx * k;
-      p.z = b.z + dz * k;
-    }
+  for (let pass = 0; pass < 3; pass++) {
+    for (const group of [rocks, obstacles])
+      for (const b of group) {
+        const dx = p.x - b.x,
+          dz = p.z - b.z,
+          r = b.r + 0.31;
+        if (dx * dx + dz * dz >= r * r) continue;
+        if (dx === 0 && dz === 0) {
+          p.x = b.x + r;
+          continue;
+        }
+        const k = r / Math.hypot(dx, dz);
+        p.x = clamp(b.x + dx * k);
+        p.z = clamp(b.z + dz * k);
+      }
+  }
 }

@@ -25,9 +25,18 @@
       <button id="quality"></button>
       <button id="menu">Пауза <kbd>Esc</kbd></button>
     </header>
+    <aside id="camp">
+      <button id="build"><kbd>B</kbd> Строить <b id="metal"></b></button>
+      <section id="grid" hidden></section>
+    </aside>
     <output hidden></output>
     <div id="actions">
       <div id="notice" role="status" hidden></div>
+      <button id="operate" hidden></button>
+      <div id="planning" hidden>
+        <div id="hint"></div>
+        <section id="catalog"></section>
+      </div>
       <button id="collect" hidden></button>
       <section id="bag" aria-label="Рюкзак"></section>
     </div>
@@ -51,6 +60,11 @@
         Без кислорода или воды падает здоровье. В свободном обзоре расход
         продолжается.
       </p>
+      <p>
+        Соберите связки сплава с оранжевыми лентами. Нажмите <kbd>B</kbd>,
+        выберите модуль и щёлкните по грунту. Включите генератор у убежища
+        клавишей <kbd>E</kbd>, затем встаньте на платформу.
+      </p>
       <button id="resume">Продолжить <kbd>Esc</kbd></button>
       <p id="saved" role="status"></p>
       <div class="files">
@@ -60,6 +74,12 @@
       </div>
       <button id="restart">Новая экспедиция</button>
       <p id="problem" role="alert" hidden></p>
+    </dialog>
+    <dialog id="depot" aria-labelledby="stockTitle">
+      <h2 id="stockTitle">Склад</h2>
+      <p>Переносите припасы по одному. Пока склад открыт, время остановлено.</p>
+      <div id="stock"></div>
+      <button id="leave">Закрыть <kbd>Esc</kbd></button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

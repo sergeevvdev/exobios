@@ -1,46 +1,22 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { pickups, type Game, type Item, type Pickup } from "./survival";
+import { geometry } from "./geometry";
+import { pickups, type Game, type Pickup } from "./survival";
 
-function model(item: Item) {
-  const parts: T.BufferGeometry[] = [];
+function model(item: Pickup["item"]) {
+  const { add, box, finish } = geometry();
   const dark = 0x252f41,
     ivory = 0xe6e1d3,
     blue = 0x528cc6;
-  function add(
-    g: T.BufferGeometry,
-    tint: number,
-    x: number,
-    y: number,
-    z: number,
-    rx = 0,
-    ry = 0,
-    rz = 0,
-  ) {
-    const geo = g.index ? g.toNonIndexed() : g;
-    geo.applyMatrix4(
-      new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)),
-    );
-    geo.translate(x, y, z);
-    const rgb = new Float32Array(geo.attributes.position.count * 3);
-    const color = new T.Color(tint);
-    for (let i = 0; i < rgb.length; i += 3) color.toArray(rgb, i);
-    geo.setAttribute("color", new T.BufferAttribute(rgb, 3));
-    parts.push(geo);
-  }
-  function box(
-    w: number,
-    h: number,
-    d: number,
-    tint: number,
-    x: number,
-    y: number,
-    z: number,
-  ) {
-    add(new RoundedBoxGeometry(w, h, d, 1, 0.028), tint, x, y, z);
-  }
-  if (item === "oxygen") {
+  if (item === "alloy") {
+    for (const i of [0, 1, 2]) {
+      box(0.87, 0.094, 0.48, 0x8293a5, 0, 0.07 + i * 0.128, 0);
+      box(0.72, 0.055, 0.49, dark, 0, 0.07 + i * 0.128, 0);
+    }
+    for (const x of [-0.24, 0.24]) {
+      box(0.075, 0.405, 0.522, 0xf39940, x, 0.193, 0);
+      box(0.102, 0.039, 0.127, dark, x, 0.414, 0);
+    }
+  } else if (item === "oxygen") {
     // Banded oxygen flask with a recessed valve and a protective handle.
     function band(radius: number, h: number, tint: number, y: number) {
       add(new T.CylinderGeometry(radius, radius, h, 12), tint, 0, y, 0);
@@ -90,11 +66,12 @@ function model(item: Item) {
       add(new T.IcosahedronGeometry(r * 0.35), 0xbefce5, x, y + r * 1.18, z);
     }
   }
-  return mergeGeometries(parts);
+  return finish();
 }
 
 export function fieldSupplies(scene: T.Scene) {
   const shapes = {
+    alloy: model("alloy"),
     oxygen: model("oxygen"),
     health: model("health"),
     water: model("water"),

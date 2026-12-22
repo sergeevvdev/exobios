@@ -1,4 +1,6 @@
 import * as T from "three";
+import { distance, kinds, specs } from "./base";
+import type { Game } from "./survival";
 import { random, rocks, fromView } from "./world";
 const rand = random(992),
   tau = Math.PI * 2;
@@ -69,6 +71,7 @@ class Batch {
       e.setAttribute("position", new T.Float32BufferAttribute(this.edges, 3));
       scene.add(new T.LineSegments(e, ink));
     }
+    return g;
   }
 }
 function column(batch: Batch, x: number, z: number, r: number, h: number) {
@@ -267,8 +270,15 @@ export function terrain(scene: T.Scene) {
     if (!chunks.has(key)) chunks.set(key, new Batch());
     return chunks.get(key)!;
   }
+  // Keep each plant colony together when clearing a module footprint.
+  type Colony = { x: number; z: number; first: number; end: number };
+  const colonies = new Map<Batch, Colony[]>();
   function grow(x: number, z: number, s: number) {
-    garden(chunk(x, z, true), x, z, s);
+    const batch = chunk(x, z, true);
+    const first = batch.pos.length / 3;
+    garden(batch, x, z, s);
+    if (!colonies.has(batch)) colonies.set(batch, []);
+    colonies.get(batch)!.push({ x, z, first, end: batch.pos.length / 3 });
     shade(x, z, 1.3 * s);
   }
   for (const [i, { x, z, r, h }] of rocks.entries()) {
@@ -305,8 +315,23 @@ export function terrain(scene: T.Scene) {
     column(chunk(x, z), x, z, r, 0.012 + r * 0.028);
     shade(x, z, r * 1.42);
   }
-  for (const [key, b] of chunks)
-    b.finish(scene, key.endsWith("true") ? flora : stone);
+  const foliage: {
+    geometry: T.BufferGeometry;
+    index: T.Uint32BufferAttribute;
+    ranges: Colony[];
+  }[] = [];
+  for (const [key, b] of chunks) {
+    const geometry = b.finish(scene, key.endsWith("true") ? flora : stone);
+    const ranges = colonies.get(b);
+    if (!ranges) continue;
+    const index = new T.Uint32BufferAttribute(
+      new Uint32Array(geometry.attributes.position.count),
+      1,
+    );
+    geometry.setIndex(index);
+    foliage.push({ geometry, index, ranges });
+  }
+
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping;
@@ -320,5 +345,26 @@ export function terrain(scene: T.Scene) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  return time;
+  let previous: Game["base"]["sites"] | undefined;
+  function clearSites(sites: Game["base"]["sites"]) {
+    if (previous && kinds.every((k) => previous?.[k] === sites[k])) return;
+    previous = { ...sites };
+    for (const { geometry, index, ranges } of foliage) {
+      let visible = 0;
+      for (const range of ranges) {
+        if (
+          kinds.some((k) => {
+            const p = sites[k];
+            return p && distance(p, range) < specs[k].r + 0.32;
+          })
+        )
+          continue;
+        for (let i = range.first; i < range.end; i++)
+          index.array[visible++] = i;
+      }
+      index.needsUpdate = true;
+      geometry.setDrawRange(0, visible);
+    }
+  }
+  return { time, clearSites };
 }

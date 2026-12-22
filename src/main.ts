@@ -1,3 +1,5 @@
+import { outpost } from "./modules";
+import { distance as separation, obstacles } from "./base";
 import "./style.css";
 import { advance } from "./survival";
 import { survivalHud } from "./hud";
@@ -43,9 +45,29 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.035;
 sun.shadow.bias = -0.0002;
 scene.add(sun);
-const wind = terrain(scene),
+const landscape = terrain(scene),
   hero = suit(scene);
 const props = fieldSupplies(scene);
+const drawBase = outpost(scene);
+const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+const ray = new T.Raycaster();
+let cursor: T.Vector2 | undefined;
+function groundPoint() {
+  if (!cursor) return;
+  ray.setFromCamera(cursor, camera);
+  const p = ray.ray.intersectPlane(ground, new T.Vector3());
+  if (p) return { x: Math.round(p.x * 4) / 4, z: Math.round(p.z * 4) / 4 };
+}
+function track(e: MouseEvent) {
+  cursor = new T.Vector2(
+    (2 * e.offsetX) / canvas.clientWidth - 1,
+    1 - (2 * e.offsetY) / canvas.clientHeight,
+  );
+}
+canvas.onpointermove = track;
+canvas.onpointerleave = () => {
+  cursor = undefined;
+};
 const focus = { x: 0, z: 0 };
 let angle = Math.PI / 4,
   height = 11,
@@ -83,6 +105,12 @@ canvas.focus();
 canvas.onpointerdown = () => canvas.focus();
 canvas.onclick = (e) => {
   if (free || hud.paused()) return;
+  if (hud.camp.selected) {
+    track(e);
+    const p = groundPoint();
+    if (p) hud.camp.place(p);
+    return;
+  }
   const target = props.hit(
     (2 * e.offsetX) / canvas.clientWidth - 1,
     1 - (2 * e.offsetY) / canvas.clientHeight,
@@ -110,7 +138,7 @@ canvas.onwheel = (e) => {
   e.preventDefault();
   target = T.MathUtils.clamp(
     target * Math.exp(e.deltaY * (e.deltaMode ? 0.04 : 0.001)),
-    4.6,
+    3.25,
     22,
   );
 };
@@ -120,7 +148,7 @@ let previous = performance.now(),
   sample = previous,
   frames = 0,
   acc = 0,
-  facing = 0.15;
+  facing = 0.64;
 const info = context.getExtension("WEBGL_debug_renderer_info");
 const gpu = context.getParameter(
   info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER,
@@ -133,6 +161,7 @@ function frame(now: number) {
   previous = now;
   acc += dt;
   const old = { ...player };
+  const solids = obstacles(hud.game);
   while (acc >= step && !hud.paused()) {
     advance(hud.game, step);
     if (!hud.game.vitals.health) {
@@ -140,7 +169,14 @@ function frame(now: number) {
       break;
     }
     angle += axis("X", "Z") * step * 1.65;
-    move(free ? focus : player, axis("D", "A"), axis("S", "W"), angle, free);
+    move(
+      free ? focus : player,
+      axis("D", "A"),
+      axis("S", "W"),
+      angle,
+      free,
+      solids,
+    );
     acc -= step;
   }
   if (dt) hud.tick(dt);
@@ -151,9 +187,14 @@ function frame(now: number) {
   const diff = facing - hero.root.rotation.y;
   hero.root.rotation.y +=
     Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-17 * dt));
-  hero.root.position.set(player.x, 0, player.z);
-  hero.animate(distance);
-  wind.value += dt;
+  const shelter = hud.game.base.sites.shelter;
+  const lift = shelter
+    ? T.MathUtils.clamp((1.57 - separation(player, shelter)) * 0.8, 0, 0.2)
+    : 0;
+  hero.root.position.set(player.x, lift, player.z);
+  hero.animate(distance, dt);
+  landscape.time.value += dt;
+  landscape.clearSites(hud.game.base.sites);
   const follow = 1 - Math.exp(-8 * dt);
   if (!free) {
     focus.x += (player.x - focus.x) * follow;
@@ -171,7 +212,14 @@ function frame(now: number) {
     focus.z + 24 * Math.cos(angle),
   );
   camera.lookAt(focus.x, 0.72, focus.z);
+  camera.updateMatrixWorld();
   props.draw(hud.game, hud.update());
+  drawBase(
+    hud.game,
+    dt,
+    angle,
+    hud.camp.plan(hud.camp.selected ? groundPoint() : undefined),
+  );
   renderer.render(scene, camera);
   frames++;
   if (now - sample >= 1000) {

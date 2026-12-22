@@ -1,3 +1,5 @@
+import { construction } from "./construction";
+import { inside, powered, nearby, yieldPerBundle } from "./base";
 import {
   collect,
   items,
@@ -49,8 +51,13 @@ export function survivalHud(
     status = element("saved"),
     problem = element("problem");
   const file = document.querySelector<HTMLInputElement>("#file")!;
+  const camp = construction(canvas, () => game, save, notify);
   const paused = () =>
-    !ready || dialog.open || document.hidden || game.vitals.health === 0;
+    !ready ||
+    dialog.open ||
+    camp.inDepot ||
+    document.hidden ||
+    game.vitals.health === 0;
   function notify(value: string) {
     message = value;
     until = performance.now() + 2000;
@@ -73,6 +80,7 @@ export function survivalHud(
   }
   function openMenu() {
     if (!ready || dialog.open) return;
+    camp.cancel();
     const dead = !game.vitals.health;
     text(element("title"), dead ? "Экспедиция завершена" : "Пауза");
     show(
@@ -147,18 +155,23 @@ export function survivalHud(
     }
   };
   function take(id?: string) {
-    if (paused() || free) return;
+    if (paused() || free || camp.selected) return;
     const p = nearest(game);
+    if (!p && !id && nearby(game)) return camp.interact();
     if (!p || (id && p.id !== id)) notify("Подойдите ближе к припасам");
     else if (collect(game, p.id)) {
-      notify(supplies[p.item].name + "  +1");
+      notify(
+        p.item === "alloy"
+          ? "Сплав  +" + yieldPerBundle
+          : supplies[p.item].name + "  +1",
+      );
       save();
     } else notify("Отсек заполнен");
     canvas.focus();
   }
   prompt.onclick = () => take();
   function consume(item: Item) {
-    if (paused() || free) return;
+    if (paused() || free || camp.selected) return;
     const before = game.vitals[item];
     if (use(game, item)) {
       notify(
@@ -198,20 +211,29 @@ export function survivalHud(
   });
   function update() {
     for (const render of cells) render();
-    const p = free || paused() ? undefined : nearest(game);
-    if (p) text(prompt, "E  ·  Взять   " + supplies[p.item].name.toLowerCase());
+    const p = free || paused() || camp.selected ? undefined : nearest(game);
+    camp.update(free || paused(), !!p);
+    if (p)
+      text(
+        prompt,
+        "E  ·  Взять   " +
+          (p.item === "alloy" ? "сплав" : supplies[p.item].name.toLowerCase()),
+      );
     const hidden = !p;
     if (prompt.hidden !== hidden) prompt.hidden = hidden;
     const v = game.vitals;
-    const warning = !v.oxygen
-      ? "Нет кислорода · падает здоровье"
-      : !v.water
-        ? "Нет воды · падает здоровье"
-        : v.oxygen <= 20
-          ? "Мало кислорода · найдите баллон"
-          : v.water <= 20
-            ? "Мало воды · найдите водяной плод"
-            : "";
+    const warning =
+      inside(game) && powered(game)
+        ? ""
+        : !v.oxygen
+          ? "Нет кислорода · падает здоровье"
+          : !v.water
+            ? "Нет воды · падает здоровье"
+            : v.oxygen <= 20
+              ? "Мало кислорода · найдите баллон"
+              : v.water <= 20
+                ? "Мало воды · найдите водяной плод"
+                : "";
     show(notice, performance.now() < until ? message : warning);
     return p;
   }
@@ -223,6 +245,7 @@ export function survivalHud(
     get game() {
       return game;
     },
+    camp,
     paused,
     update,
     take,
@@ -247,11 +270,13 @@ export function survivalHud(
       if (elapsed >= 5) save();
     },
     setFree(value: boolean) {
+      camp.cancel();
       free = value;
       if (free) notify("Свободный обзор · Tab для возврата к персонажу");
       else until = 0;
     },
     key(code: string) {
+      if (camp.key(code)) return;
       if (code === "Escape") openMenu();
       if (code === "KeyE") take();
       const index = ["Digit1", "Digit2", "Digit3"].indexOf(code);

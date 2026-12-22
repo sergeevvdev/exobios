@@ -38,6 +38,10 @@ test("all marked supplies can be picked up and have distinct stable IDs", () => 
   for (const p of pickups) {
     g.player = { x: p.x, z: p.z };
     assert.ok(collect(g, p.id));
+    if (p.item === "alloy") {
+      assert.deepEqual(restore(g), g);
+      continue;
+    }
     g.vitals[p.item] = 50;
     assert.ok(use(g, p.item));
     assert.equal(g.vitals[p.item], 50 + supplies[p.item].amount);
@@ -91,7 +95,7 @@ test("reject malformed, unsupported and inconsistent save data", () => {
   for (const raw of [
     null,
     {},
-    { ...g, version: 2 },
+    { ...g, version: 3 },
     { ...g, player: { x: 26, z: 0 } },
     { ...g, player: { x: NaN, z: 0 } },
     { ...g, taken: ["x"] },
