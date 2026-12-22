@@ -28,8 +28,17 @@
     <aside id="camp">
       <button id="build"><kbd>B</kbd> Строить <b id="metal"></b></button>
       <section id="grid" hidden></section>
+      <button id="mine" hidden>
+        <span><kbd>R</kbd><b id="vein"></b></span>
+        <span id="response"></span>
+        <small id="work"></small>
+        <i></i>
+      </button>
     </aside>
-    <output hidden></output>
+    <div id="diagnostics">
+      <div id="warning" role="alert" hidden></div>
+      <output hidden></output>
+    </div>
     <div id="actions">
       <div id="notice" role="status" hidden></div>
       <button id="operate" hidden></button>
@@ -43,11 +52,11 @@
     <footer>
       <span><kbd>WASD</kbd> Движение</span>
       <span><kbd>E</kbd> Сбор</span>
+      <span><kbd>R</kbd> Добыча</span>
       <span><kbd>Z X</kbd> Поворот</span>
       <span><kbd>Колесо</kbd> Масштаб</span>
       <span><kbd>F</kbd> FPS</span>
     </footer>
-    <div id="warning" role="alert" hidden></div>
     <dialog aria-labelledby="title">
       <h2 id="title">Пауза</h2>
       <p id="reason"></p>
@@ -64,6 +73,11 @@
         Соберите связки сплава с оранжевыми лентами. Нажмите <kbd>B</kbd>,
         выберите модуль и щёлкните по грунту. Включите генератор у убежища
         клавишей <kbd>E</kbd>, затем встаньте на платформу.
+      </p>
+      <p>
+        Удерживайте <kbd>R</kbd> рядом с золотистой жилой, чтобы добывать сплав.
+        Когда волокна образуют панцирь, добыча замедлится. Смените место или
+        дайте жиле отдохнуть.
       </p>
       <button id="resume">Продолжить <kbd>Esc</kbd></button>
       <p id="saved" role="status"></p>

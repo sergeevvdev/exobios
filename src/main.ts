@@ -1,3 +1,5 @@
+import { veinView } from "./veinView";
+import { veins, zones, reactions } from "./ecology";
 import { outpost } from "./modules";
 import { distance as separation, obstacles } from "./base";
 import "./style.css";
@@ -49,6 +51,7 @@ const landscape = terrain(scene),
   hero = suit(scene);
 const props = fieldSupplies(scene);
 const drawBase = outpost(scene);
+const drawVeins = veinView(scene);
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
 const ray = new T.Raycaster();
 let cursor: T.Vector2 | undefined;
@@ -122,7 +125,8 @@ canvas.onkeydown = (e) => {
   if (hud.paused() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (e.code === "Tab" || e.code === "Escape") e.preventDefault();
   if (e.repeat) return;
-  keys.add(e.code);
+  if (e.code !== "KeyR" || (!free && !hud.camp.selected)) keys.add(e.code);
+  if (e.code === "Tab" || e.code === "KeyB") keys.delete("KeyR");
   if (e.code === "Tab") {
     free = !free;
     hud.setFree(free);
@@ -132,8 +136,20 @@ canvas.onkeydown = (e) => {
   if (e.code === "KeyF") out.hidden = !out.hidden;
   if (e.code === "KeyG") toggle();
 };
-canvas.onkeyup = (e) => keys.delete(e.code);
-canvas.onblur = window.onblur = () => keys.clear();
+canvas.onkeyup = (e) => {
+  keys.delete(e.code);
+  if (e.code === "KeyR") hud.stopMining();
+};
+canvas.onblur = window.onblur = () => {
+  keys.clear();
+  hud.stopMining();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    keys.clear();
+    hud.stopMining();
+  }
+});
 canvas.onwheel = (e) => {
   e.preventDefault();
   target = T.MathUtils.clamp(
@@ -177,13 +193,20 @@ function frame(now: number) {
       free,
       solids,
     );
+    hud.miningStep(keys.has("KeyR"), step);
     acc -= step;
   }
   if (dt) hud.tick(dt);
   const dx = player.x - old.x,
     dz = player.z - old.z,
     distance = Math.hypot(dx, dz);
-  if (distance > 0.00001) facing = Math.atan2(dx, dz);
+  const drilling = hud.drill.zone;
+  if (drilling)
+    facing = Math.atan2(
+      veins[drilling].x - player.x,
+      veins[drilling].z - player.z,
+    );
+  else if (distance > 0.00001) facing = Math.atan2(dx, dz);
   const diff = facing - hero.root.rotation.y;
   hero.root.rotation.y +=
     Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-17 * dt));
@@ -192,7 +215,8 @@ function frame(now: number) {
     ? T.MathUtils.clamp((1.57 - separation(player, shelter)) * 0.8, 0, 0.2)
     : 0;
   hero.root.position.set(player.x, lift, player.z);
-  hero.animate(distance, dt);
+  hero.animate(distance, dt, !!drilling);
+  drawVeins(hud.game, hud.drill, hero.hand, dt);
   landscape.time.value += dt;
   landscape.clearSites(hud.game.base.sites);
   const follow = 1 - Math.exp(-8 * dt);
@@ -237,6 +261,18 @@ function frame(now: number) {
       gpu,
       quality.textContent + " · " + canvas.width + "×" + canvas.height,
       "X " + player.x.toFixed(2) + " Z " + player.z.toFixed(2),
+      ...zones.map((id) => {
+        const c = hud.game.ecology[id];
+        return (
+          veins[id].name +
+          " · " +
+          reactions[c.stage].name +
+          "\nВозд. " +
+          c.exposure.toFixed(2) +
+          " · память " +
+          c.memory.toFixed(3)
+        );
+      }),
     ].join("\n");
     frames = 0;
     sample = now;

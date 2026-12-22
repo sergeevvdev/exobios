@@ -119,12 +119,13 @@ test("storage has finite capacity and does not overflow a full bag", () => {
   assert.equal(transfer(g, "oxygen", "withdraw"), false);
   assert.equal(g.base.stock.oxygen, 5);
 });
-test("migrate v1 inventory without minting materials, reject impossible v2 sites or stock", () => {
+test("migrate v1 inventory without minting materials, reject impossible sites or stock", () => {
   const legacy = { ...newGame(), version: 1, taken: ["o1"] };
   delete legacy.base;
+  delete legacy.ecology;
   legacy.bag.oxygen = 1;
   const g = restore(legacy);
-  assert.equal(g.version, 2);
+  assert.equal(g.version, 3);
   assert.equal(g.bag.oxygen, 1);
   assert.equal(alloy(g), 0);
   assert.equal(restore({ ...legacy, taken: ["o1", "a1"] }), null);

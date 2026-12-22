@@ -1,3 +1,4 @@
+import { zones, veins, radius, type Zone } from "./ecology.ts";
 import { rocks, type Point } from "./world.ts";
 import { pickups, items, stackLimit, type Item } from "./supplies.ts";
 import type { Game } from "./survival.ts";
@@ -29,7 +30,8 @@ export function alloy(g: Game) {
     (p) => p.item === "alloy" && g.taken.includes(p.id),
   ).length;
   return (
-    found * yieldPerBundle -
+    found * yieldPerBundle +
+    zones.reduce((n, id) => n + g.ecology[id].mined, 0) -
     kinds.reduce((cost, k) => cost + (g.base.sites[k] ? specs[k].cost : 0), 0)
   );
 }
@@ -114,6 +116,7 @@ export function placementError(g: Game, kind: Kind, p: Point) {
   const d = distance(g.player, p);
   if (d > buildRange) return "Подойдите ближе";
   if (d < specs[kind].r + 0.4) return "Отойдите от места установки";
+  if (zones.some((id) => overlaps(kind, p, id))) return "Мешает рудная жила";
   return obstruction(g, kind, p);
 }
 export function placeModule(g: Game, kind: Kind, p: Point) {
@@ -122,8 +125,20 @@ export function placeModule(g: Game, kind: Kind, p: Point) {
   if (kind === "generator") g.base.running = false;
   return true;
 }
+function overlaps(k: Kind, p: Point, id: Zone) {
+  return distance(p, veins[id]) < specs[k].r + radius + 0.12;
+}
+// Existing bases from earlier versions stay in place until the player moves them.
+export function covered(g: Game, id: Zone) {
+  return kinds.some((k) => {
+    const p = g.base.sites[k];
+    return p && overlaps(k, p, id);
+  });
+}
 export function obstacles(g: Game) {
-  const result = [];
+  const result = zones
+    .filter((id) => !covered(g, id))
+    .map((id) => ({ x: veins[id].x, z: veins[id].z, r: radius }));
   for (const k of ["generator", "depot"] as const) {
     const p = g.base.sites[k];
     if (p) result.push({ ...p, r: specs[k].r });
@@ -158,7 +173,10 @@ export function restoreBase(g: Game, raw: unknown) {
     g.base.sites[k] = point;
   }
   if (alloy(g) < 0 || (raw.running && !g.base.sites.generator)) return false;
-  if (obstacles(g).some((b) => distance(b, g.player) < b.r)) return false;
+  for (const kind of ["generator", "depot"] as const) {
+    const p = g.base.sites[kind];
+    if (p && distance(p, g.player) < specs[kind].r) return false;
+  }
   g.base.running = raw.running;
   for (const key of items) {
     const n = raw.stock[key];

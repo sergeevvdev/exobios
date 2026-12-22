@@ -13,6 +13,9 @@ import {
   supplies,
   use,
 } from "../src/survival.ts";
+import { obstacles } from "../src/base.ts";
+import { veins } from "../src/ecology.ts";
+import { drillReach } from "../src/mining.ts";
 import { rocks, step } from "../src/world.ts";
 
 test("one target in reach, pickup survives reload and cannot be duplicated", () => {
@@ -95,7 +98,7 @@ test("reject malformed, unsupported and inconsistent save data", () => {
   for (const raw of [
     null,
     {},
-    { ...g, version: 3 },
+    { ...g, version: 4 },
     { ...g, player: { x: 26, z: 0 } },
     { ...g, player: { x: NaN, z: 0 } },
     { ...g, taken: ["x"] },
@@ -111,11 +114,15 @@ test("reject malformed, unsupported and inconsistent save data", () => {
   }
 });
 
-test("all supplies are reachable from spawn without crossing rock colliders", () => {
+test("all supplies and veins are reachable around rocks and mineral deposits", () => {
   // 25 cm grid with extra clearance for the segments between samples.
   const stack = [[0, 0]];
   const seen = new Set();
-  const remaining = new Set(pickups);
+  const solids = [...rocks, ...obstacles(newGame())];
+  const remaining = new Set([
+    ...pickups.map((p) => ({ ...p, range: reach })),
+    ...Object.values(veins).map((p) => ({ ...p, range: drillReach })),
+  ]);
   while (stack.length && remaining.size) {
     const [u, v] = stack.pop();
     const key = u + "," + v;
@@ -124,13 +131,13 @@ test("all supplies are reachable from spawn without crossing rock colliders", ()
     if (Math.abs(x) > 25 || Math.abs(z) > 25 || seen.has(key)) continue;
     seen.add(key);
     if (
-      rocks.some(
+      solids.some(
         (r) => (r.x - x) ** 2 + (r.z - z) ** 2 < (r.r + 0.31 + 0.125) ** 2,
       )
     )
       continue;
     for (const p of remaining) {
-      if (Math.hypot(p.x - x, p.z - z) < reach) remaining.delete(p);
+      if (Math.hypot(p.x - x, p.z - z) < p.range) remaining.delete(p);
     }
     stack.push([u - 1, v], [u + 1, v], [u, v - 1], [u, v + 1]);
   }

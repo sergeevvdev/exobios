@@ -1,3 +1,5 @@
+import { Drill, inReach } from "./mining";
+import { reactions, reserve, veins } from "./ecology";
 import { construction } from "./construction";
 import { inside, powered, nearby, yieldPerBundle } from "./base";
 import {
@@ -58,6 +60,62 @@ export function survivalHud(
     camp.inDepot ||
     document.hidden ||
     game.vitals.health === 0;
+  const drill = new Drill();
+  const mine = button("mine");
+  const durations = reactions.map(
+    ({ seconds }) => seconds.toLocaleString("ru-RU") + " с / ед.",
+  );
+  let pointerHeld = false;
+  function stopMining() {
+    pointerHeld = false;
+    drill.cancel();
+  }
+  mine.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    mine.setPointerCapture(e.pointerId);
+    canvas.focus();
+    pointerHeld = true;
+  };
+  mine.onlostpointercapture = stopMining;
+  window.addEventListener("blur", stopMining);
+  function miningStep(held: boolean, dt: number) {
+    const id = drill.step(
+      game,
+      !free && !camp.selected && !paused() && (held || pointerHeld),
+      dt,
+    );
+    if (id) save();
+  }
+  function showVein() {
+    const id = !free && !camp.selected && !paused() ? inReach(game) : undefined;
+    if (!id) {
+      if (!mine.hidden) mine.hidden = true;
+      stopMining();
+      return;
+    }
+    const cell = game.ecology[id],
+      state = reactions[cell.stage];
+    const exhausted = cell.mined === reserve;
+    if (mine.hidden) mine.hidden = false;
+    if (mine.disabled !== exhausted) mine.disabled = exhausted;
+    if (mine.dataset.stage !== String(cell.stage))
+      mine.dataset.stage = String(cell.stage);
+    text(element("vein"), veins[id].name);
+    text(
+      element("response"),
+      state.name + " · " + (reserve - cell.mined) + " ед.",
+    );
+    text(
+      element("work"),
+      exhausted
+        ? "Запас исчерпан"
+        : (drill.zone ? "Добыча" : "Удерживайте R") +
+            " · " +
+            durations[cell.stage],
+    );
+    mine.style.setProperty("--progress", 100 * drill.progress + "%");
+  }
   function notify(value: string) {
     message = value;
     until = performance.now() + 2000;
@@ -67,7 +125,7 @@ export function survivalHud(
     text(status, "Автосохранение недоступно. Скачайте прогресс в JSON.");
     show(
       element("warning"),
-      "Автосохранение отключено. Сохраните JSON через меню паузы и проверьте, не открыта ли другая вкладка.",
+      "Автосохранение отключено. Скачайте JSON в меню паузы.",
     );
   }
   function save() {
@@ -100,6 +158,7 @@ export function survivalHud(
     canvas.focus();
   }
   function replace(next: Game) {
+    stopMining();
     game = next;
     resetCamera();
     free = false;
@@ -213,6 +272,7 @@ export function survivalHud(
     for (const render of cells) render();
     const p = free || paused() || camp.selected ? undefined : nearest(game);
     camp.update(free || paused(), !!p);
+    showVein();
     if (p)
       text(
         prompt,
@@ -246,6 +306,9 @@ export function survivalHud(
       return game;
     },
     camp,
+    drill,
+    miningStep,
+    stopMining,
     paused,
     update,
     take,
@@ -270,12 +333,15 @@ export function survivalHud(
       if (elapsed >= 5) save();
     },
     setFree(value: boolean) {
+      stopMining();
       camp.cancel();
       free = value;
       if (free) notify("Свободный обзор · Tab для возврата к персонажу");
       else until = 0;
     },
     key(code: string) {
+      if (code === "KeyR" && !free && !camp.selected && !inReach(game))
+        notify("Подойдите к золотистой жиле");
       if (camp.key(code)) return;
       if (code === "Escape") openMenu();
       if (code === "KeyE") take();

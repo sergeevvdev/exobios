@@ -249,12 +249,16 @@ export function suit(scene: T.Scene) {
   ghost.traverse((o) => {
     if (o instanceof T.Group) copies.push(o);
   });
+  const hand = new T.Object3D();
+  hand.position.set(0, -0.335, 0.01);
+  limbs[0].elbow.add(hand);
   let phase = 0,
     stride = 0,
     breath = 0;
   return {
     root,
-    animate(distance: number, dt: number) {
+    hand,
+    animate(distance: number, dt: number, mining: boolean) {
       phase += distance * 3.86;
       breath += dt * 2.35;
       stride +=
@@ -271,6 +275,11 @@ export function suit(scene: T.Scene) {
         shoulder.rotation.x = 0.19 + 0.42 * swing;
         shoulder.rotation.z = s * (0.072 + 0.019 * Math.cos(breath));
         elbow.rotation.x = -0.44 - 0.19 * stride + 0.21 * swing;
+      }
+      if (mining) {
+        head.rotation.x = 0.21;
+        limbs[0].shoulder.rotation.x = -0.58;
+        limbs[0].elbow.rotation.x = -0.64 + 0.035 * Math.sin(breath * 15);
       }
       ghost.position.copy(body.position);
       copies.forEach((g, i) => g.rotation.copy(originals[i].rotation));

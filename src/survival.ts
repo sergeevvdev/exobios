@@ -1,3 +1,4 @@
+import { freshEcology, restoreEcology, settle } from "./ecology.ts";
 import { rocks } from "./world.ts";
 import {
   items,
@@ -13,7 +14,8 @@ export * from "./supplies.ts";
 const rates = { oxygen: 0.28, water: 0.18, suffocation: 2, dehydration: 1 };
 export function newGame() {
   return {
-    version: 2 as const,
+    version: 3 as const,
+    ecology: freshEcology(),
     base: emptyBase(),
     player: { x: 0, z: 0 },
     vitals: { health: 76, oxygen: 68, water: 61 },
@@ -26,6 +28,7 @@ export type Game = ReturnType<typeof newGame>;
 export function advance(game: Game, seconds: number) {
   const v = game.vitals;
   if (v.health <= 0) return;
+  settle(game.ecology, seconds);
   if (inside(game) && powered(game)) {
     v.oxygen = Math.min(100, v.oxygen + seconds * 4);
     v.water = Math.min(100, v.water + seconds * 2);
@@ -88,7 +91,7 @@ function bounded(value: unknown, min: number, max: number): value is number {
 export function restore(raw: unknown): Game | null {
   if (
     !record(raw) ||
-    (raw.version !== 1 && raw.version !== 2) ||
+    (raw.version !== 1 && raw.version !== 2 && raw.version !== 3) ||
     !record(raw.player) ||
     !record(raw.vitals) ||
     !record(raw.bag)
@@ -107,7 +110,7 @@ export function restore(raw: unknown): Game | null {
   if (
     !ids.every((id) =>
       pickups.some(
-        (p) => p.id === id && (raw.version === 2 || p.item !== "alloy"),
+        (p) => p.id === id && (raw.version !== 1 || p.item !== "alloy"),
       ),
     )
   )
@@ -116,7 +119,13 @@ export function restore(raw: unknown): Game | null {
   result.player = { x, z };
   result.taken = [...ids];
   // Version 1 predates construction. Only its original supply IDs are accepted above.
-  if (raw.version === 2 && !restoreBase(result, raw.base)) return null;
+  // Base costs can include mined alloy, so restore the deposits first.
+  if (raw.version === 3) {
+    const ecology = restoreEcology(raw.ecology);
+    if (!ecology) return null;
+    result.ecology = ecology;
+  }
+  if (raw.version !== 1 && !restoreBase(result, raw.base)) return null;
   for (const key of items) {
     const held = raw.bag[key],
       level = raw.vitals[key];
