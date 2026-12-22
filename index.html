@@ -9,7 +9,8 @@
   <body>
     <canvas tabindex="0" aria-label="Каменные пустоши"></canvas>
     <header>
-      <section>
+      <section id="vitals" aria-label="Состояние персонажа"></section>
+      <section id="camera">
         <svg
           width="20"
           height="20"
@@ -21,13 +22,45 @@
           <path d="M3 13v-2a9 9 0 0 1 18 0v2l-3 7H6zM5 10h14l-2 5H7z" /></svg
         ><strong id="mode"></strong><kbd>Tab</kbd>
       </section>
-      <button></button>
+      <button id="quality"></button>
+      <button id="menu">Пауза <kbd>Esc</kbd></button>
     </header>
     <output hidden></output>
+    <div id="actions">
+      <div id="notice" role="status" hidden></div>
+      <button id="collect" hidden></button>
+      <section id="bag" aria-label="Рюкзак"></section>
+    </div>
     <footer>
-      <span><kbd>WASD</kbd> Движение</span><span><kbd>Z X</kbd> Поворот</span
-      ><span><kbd>Колесо</kbd> Масштаб</span><span><kbd>F</kbd> FPS</span>
+      <span><kbd>WASD</kbd> Движение</span>
+      <span><kbd>E</kbd> Сбор</span>
+      <span><kbd>Z X</kbd> Поворот</span>
+      <span><kbd>Колесо</kbd> Масштаб</span>
+      <span><kbd>F</kbd> FPS</span>
     </footer>
+    <div id="warning" role="alert" hidden></div>
+    <dialog aria-labelledby="title">
+      <h2 id="title">Пауза</h2>
+      <p id="reason"></p>
+      <p>
+        Подойдите к припасам и нажмите <kbd>E</kbd>. Чтобы использовать предмет,
+        нажмите <kbd>1</kbd>–<kbd>3</kbd> или выберите его в рюкзаке. В каждом
+        отсеке по четыре места.
+      </p>
+      <p>
+        Без кислорода или воды падает здоровье. В свободном обзоре расход
+        продолжается.
+      </p>
+      <button id="resume">Продолжить <kbd>Esc</kbd></button>
+      <p id="saved" role="status"></p>
+      <div class="files">
+        <button id="export">Скачать JSON</button>
+        <button id="import">Загрузить JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden />
+      </div>
+      <button id="restart">Новая экспедиция</button>
+      <p id="problem" role="alert" hidden></p>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

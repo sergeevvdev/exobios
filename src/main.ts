@@ -1,11 +1,14 @@
 import "./style.css";
+import { advance } from "./survival";
+import { survivalHud } from "./hud";
+import { fieldSupplies } from "./props";
 import * as T from "three";
 import { move, step } from "./world";
 import { terrain } from "./terrain";
 import { suit } from "./suit";
 const canvas = document.querySelector("canvas")!,
   out = document.querySelector("output")!,
-  quality = document.querySelector("button")!;
+  quality = document.querySelector<HTMLButtonElement>("#quality")!;
 function error() {
   out.hidden = false;
   out.textContent =
@@ -42,8 +45,8 @@ sun.shadow.bias = -0.0002;
 scene.add(sun);
 const wind = terrain(scene),
   hero = suit(scene);
-const player = { x: 0, z: 0 },
-  focus = { x: 0, z: 0 };
+const props = fieldSupplies(scene);
+const focus = { x: 0, z: 0 };
 let angle = Math.PI / 4,
   height = 11,
   target = 11,
@@ -70,17 +73,34 @@ function mode() {
     : "Персонаж";
 }
 mode();
+const hud = survivalHud(canvas, () => {
+  free = false;
+  keys.clear();
+  mode();
+  Object.assign(focus, hud.game.player);
+});
 canvas.focus();
 canvas.onpointerdown = () => canvas.focus();
+canvas.onclick = (e) => {
+  if (free || hud.paused()) return;
+  const target = props.hit(
+    (2 * e.offsetX) / canvas.clientWidth - 1,
+    1 - (2 * e.offsetY) / canvas.clientHeight,
+    camera,
+  );
+  if (target) hud.take(target.id);
+};
 canvas.onkeydown = (e) => {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (e.code === "Tab") e.preventDefault();
+  if (hud.paused() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.code === "Tab" || e.code === "Escape") e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === "Tab") {
     free = !free;
+    hud.setFree(free);
     mode();
   }
+  hud.key(e.code);
   if (e.code === "KeyF") out.hidden = !out.hidden;
   if (e.code === "KeyG") toggle();
 };
@@ -106,15 +126,24 @@ const gpu = context.getParameter(
   info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER,
 );
 function frame(now: number) {
-  const dt = Math.min(0.25, (now - previous) / 1000);
+  const dt = hud.paused()
+    ? 0
+    : Math.min(0.25, Math.max(0, now - previous) / 1000);
+  const player = hud.game.player;
   previous = now;
   acc += dt;
   const old = { ...player };
-  while (acc >= step) {
+  while (acc >= step && !hud.paused()) {
+    advance(hud.game, step);
+    if (!hud.game.vitals.health) {
+      acc = 0;
+      break;
+    }
     angle += axis("X", "Z") * step * 1.65;
     move(free ? focus : player, axis("D", "A"), axis("S", "W"), angle, free);
     acc -= step;
   }
+  if (dt) hud.tick(dt);
   const dx = player.x - old.x,
     dz = player.z - old.z,
     distance = Math.hypot(dx, dz);
@@ -142,6 +171,7 @@ function frame(now: number) {
     focus.z + 24 * Math.cos(angle),
   );
   camera.lookAt(focus.x, 0.72, focus.z);
+  props.draw(hud.game, hud.update());
   renderer.render(scene, camera);
   frames++;
   if (now - sample >= 1000) {
@@ -165,4 +195,7 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+hud.start().then(() => {
+  previous = sample = performance.now();
+  requestAnimationFrame(frame);
+});

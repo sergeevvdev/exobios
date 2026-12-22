@@ -1,0 +1,261 @@
+import {
+  collect,
+  items,
+  nearest,
+  newGame,
+  restore,
+  stackLimit,
+  supplies,
+  use,
+  type Game,
+  type Item,
+} from "./survival";
+import { load } from "./storage";
+
+const icons = {
+  oxygen:
+    '<rect x="7" y="5" width="10" height="16" rx="3"/><path d="M10 5V2h4v3M7 11h10M7 15h10"/>',
+  water:
+    '<path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12ZM9 14q0 3 3 4"/>',
+  health:
+    '<rect x="2" y="6" width="20" height="15" rx="3"/><path d="M9 6V3h6v3M12 10v7m-3.5-3.5h7"/>',
+};
+const button = (id: string) =>
+  document.querySelector<HTMLButtonElement>("#" + id)!;
+const element = (id: string) => document.getElementById(id)!;
+function text(el: HTMLElement, value: string) {
+  if (el.textContent !== value) el.textContent = value;
+}
+function show(el: HTMLElement, value: string) {
+  text(el, value);
+  const hidden = !value;
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
+export function survivalHud(
+  canvas: HTMLCanvasElement,
+  resetCamera: () => void,
+) {
+  let game = newGame();
+  let slot: Awaited<ReturnType<typeof load>> | undefined;
+  let ready = false,
+    message = "",
+    until = 0,
+    elapsed = 0,
+    free = false;
+  const dialog = document.querySelector("dialog")!;
+  const prompt = button("collect");
+  const notice = element("notice"),
+    status = element("saved"),
+    problem = element("problem");
+  const file = document.querySelector<HTMLInputElement>("#file")!;
+  const paused = () =>
+    !ready || dialog.open || document.hidden || game.vitals.health === 0;
+  function notify(value: string) {
+    message = value;
+    until = performance.now() + 2000;
+  }
+  function unavailable() {
+    slot = undefined;
+    text(status, "Автосохранение недоступно. Скачайте прогресс в JSON.");
+    show(
+      element("warning"),
+      "Автосохранение отключено. Сохраните JSON через меню паузы и проверьте, не открыта ли другая вкладка.",
+    );
+  }
+  function save() {
+    if (!ready || !slot) return;
+    elapsed = 0;
+    text(status, "Сохранение…");
+    slot.save(game).then(() => {
+      if (slot) text(status, "Прогресс сохранён в этом браузере.");
+    }, unavailable);
+  }
+  function openMenu() {
+    if (!ready || dialog.open) return;
+    const dead = !game.vitals.health;
+    text(element("title"), dead ? "Экспедиция завершена" : "Пауза");
+    show(
+      element("reason"),
+      dead
+        ? "Здоровье исчерпано. Начните заново или загрузите сохранение."
+        : "",
+    );
+    button("resume").hidden = dead;
+    show(problem, "");
+    dialog.showModal();
+    save();
+  }
+  function resume() {
+    if (!game.vitals.health) return;
+    dialog.close();
+    canvas.focus();
+  }
+  function replace(next: Game) {
+    game = next;
+    resetCamera();
+    free = false;
+    until = 0;
+    dialog.close();
+    if (!game.vitals.health) openMenu();
+    else {
+      canvas.focus();
+      save();
+    }
+  }
+  button("menu").onclick = openMenu;
+  button("resume").onclick = resume;
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    resume();
+  };
+  button("restart").onclick = () => {
+    if (
+      !game.vitals.health ||
+      confirm("Заменить текущий прогресс новой экспедицией?")
+    )
+      replace(newGame());
+  };
+  button("export").onclick = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(game)], { type: "application/json" }),
+    );
+    link.download = "EXOBIOS-save.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  button("import").onclick = () => file.click();
+  file.onchange = async () => {
+    const selected = file.files?.[0];
+    file.value = "";
+    if (!selected) return;
+    try {
+      if (selected.size > 65536) throw Error();
+      const next = restore(JSON.parse(await selected.text()));
+      if (!next) throw Error();
+      if (
+        dialog.open &&
+        confirm("Заменить текущую экспедицию данными из файла?")
+      )
+        replace(next);
+    } catch {
+      show(
+        problem,
+        "Файл повреждён или версия сохранения не поддерживается. Прогресс не изменён.",
+      );
+    }
+  };
+  function take(id?: string) {
+    if (paused() || free) return;
+    const p = nearest(game);
+    if (!p || (id && p.id !== id)) notify("Подойдите ближе к припасам");
+    else if (collect(game, p.id)) {
+      notify(supplies[p.item].name + "  +1");
+      save();
+    } else notify("Отсек заполнен");
+    canvas.focus();
+  }
+  prompt.onclick = () => take();
+  function consume(item: Item) {
+    if (paused() || free) return;
+    const before = game.vitals[item];
+    if (use(game, item)) {
+      notify(
+        supplies[item].label +
+          "  +" +
+          (Math.ceil(game.vitals[item]) - Math.ceil(before)),
+      );
+      save();
+    } else notify(game.bag[item] ? "Запас уже полон" : "Нет в рюкзаке");
+    canvas.focus();
+  }
+  const cells = items.map((item, i) => {
+    const spec = supplies[item];
+    const cell = document.createElement("button");
+    cell.innerHTML = `<kbd>${i + 1}</kbd><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${icons[item]}</svg><span>${spec.name}</span><strong></strong><em>/ ${stackLimit}</em>`;
+    cell.style.setProperty("--tone", spec.color);
+    cell.title = `Использовать · ${spec.label} +${spec.amount}`;
+    cell.onclick = () => consume(item);
+    element("bag").append(cell);
+    const meter = document.createElement("label");
+    meter.innerHTML = spec.label + "<i></i><b></b>";
+    meter.style.setProperty("--tone", spec.color);
+    element("vitals").append(meter);
+    const count = cell.querySelector("strong")!,
+      level = meter.querySelector("b")!;
+    return () => {
+      const value = Math.ceil(game.vitals[item]);
+      if (level.textContent !== String(value)) {
+        text(level, String(value));
+        meter.style.setProperty("--value", value + "%");
+        meter.classList.toggle("low", value <= 20);
+      }
+      text(count, String(game.bag[item]));
+      const disabled = free || !game.bag[item] || value >= 100;
+      if (cell.disabled !== disabled) cell.disabled = disabled;
+    };
+  });
+  function update() {
+    for (const render of cells) render();
+    const p = free || paused() ? undefined : nearest(game);
+    if (p) text(prompt, "E  ·  Взять   " + supplies[p.item].name.toLowerCase());
+    const hidden = !p;
+    if (prompt.hidden !== hidden) prompt.hidden = hidden;
+    const v = game.vitals;
+    const warning = !v.oxygen
+      ? "Нет кислорода · падает здоровье"
+      : !v.water
+        ? "Нет воды · падает здоровье"
+        : v.oxygen <= 20
+          ? "Мало кислорода · найдите баллон"
+          : v.water <= 20
+            ? "Мало воды · найдите водяной плод"
+            : "";
+    show(notice, performance.now() < until ? message : warning);
+    return p;
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) save();
+  });
+  window.addEventListener("pagehide", save);
+  return {
+    get game() {
+      return game;
+    },
+    paused,
+    update,
+    take,
+    async start() {
+      show(notice, "Загрузка экспедиции…");
+      try {
+        slot = await load();
+        if (slot.game) game = slot.game;
+      } catch {
+        unavailable();
+      }
+      ready = true;
+      resetCamera();
+      if (!game.vitals.health) openMenu();
+    },
+    tick(dt: number) {
+      if (game.vitals.health === 0) {
+        openMenu();
+        return;
+      }
+      elapsed += dt;
+      if (elapsed >= 5) save();
+    },
+    setFree(value: boolean) {
+      free = value;
+      if (free) notify("Свободный обзор · Tab для возврата к персонажу");
+      else until = 0;
+    },
+    key(code: string) {
+      if (code === "Escape") openMenu();
+      if (code === "KeyE") take();
+      const index = ["Digit1", "Digit2", "Digit3"].indexOf(code);
+      if (index >= 0) consume(items[index]);
+    },
+  };
+}

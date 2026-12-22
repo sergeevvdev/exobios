@@ -108,3 +108,218 @@ canvas {
     padding: 8px;
   }
 }
+[hidden] {
+  display: none !important;
+}
+header {
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+#vitals {
+  margin-right: auto;
+  display: grid;
+  gap: 6px;
+  min-width: 190px;
+}
+#vitals label {
+  display: grid;
+  grid-template-columns: 74px 1fr 30px;
+  align-items: center;
+  font-size: 12px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#vitals b {
+  text-align: right;
+}
+#vitals i {
+  height: 5px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--tone) var(--value),
+    #405064 var(--value)
+  );
+}
+#vitals .low {
+  color: #ff977c;
+  --tone: #ff8061 !important;
+}
+#actions {
+  position: absolute;
+  bottom: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#bag {
+  padding: 5px;
+  gap: 4px;
+}
+#bag button {
+  padding: 8px;
+  gap: 8px;
+  border-color: transparent;
+  box-shadow: none;
+  background: #ffffff08;
+  color: var(--tone);
+}
+#bag button:hover:not(:disabled) {
+  background: #ffffff1a;
+  border-color: var(--tone);
+}
+#bag button:disabled {
+  color: #98a3b1;
+  cursor: default;
+}
+#bag strong {
+  font: 600 14px system-ui;
+}
+#bag em {
+  font-size: 11px;
+  font-style: normal;
+  color: #aab8c9;
+}
+#bag svg {
+  color: inherit;
+  width: 21px;
+  height: 21px;
+}
+#collect {
+  border-color: #f8cc8480;
+  color: #ffe1a3;
+}
+#notice,
+#warning {
+  background: #111c29f0;
+  border-radius: 6px;
+  padding: 8px 14px;
+}
+#warning {
+  position: absolute;
+  top: 125px;
+  left: 20px;
+  z-index: 2;
+  max-width: 290px;
+  color: #ffc1a8;
+}
+output {
+  top: 128px;
+}
+#warning:not([hidden]) ~ dialog {
+  border-color: #ffb194;
+}
+dialog {
+  background: #14202efc;
+  color: #e3edf4;
+  border: 1px solid #536474;
+  box-shadow: 0 12px 64px #07132177;
+  width: min(380px, 80vw);
+  border-radius: 14px;
+  padding: 24px;
+  line-height: 1.55;
+}
+dialog::backdrop {
+  background: #0b152961;
+}
+h2 {
+  font-size: 21px;
+  margin: 0;
+}
+#saved {
+  font-size: 13px;
+  color: #bfd0de;
+}
+#reason,
+#problem {
+  color: #ffb29c;
+}
+dialog button {
+  justify-content: center;
+  flex: 1;
+}
+#resume,
+#restart {
+  width: 100%;
+  margin-top: 12px;
+}
+#resume {
+  background: #235055;
+  color: white;
+}
+#restart {
+  color: #ffbeaa;
+}
+.files {
+  display: flex;
+  gap: 10px;
+}
+footer {
+  padding: 7px 12px;
+  gap: 18px;
+  font-size: 12px;
+}
+@media (max-width: 750px) {
+  header {
+    inset: 8px 8px auto;
+    gap: 5px;
+  }
+  #vitals {
+    padding: 7px;
+    min-width: 145px;
+  }
+  #vitals label {
+    grid-template-columns: 55px 1fr 25px;
+    font-size: 11px;
+  }
+  #camera svg,
+  #bag em {
+    display: none;
+  }
+  header section,
+  header button {
+    padding: 7px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  footer {
+    bottom: 8px;
+    gap: 6px;
+  }
+  #actions {
+    bottom: 84px;
+  }
+  #bag button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 5px;
+  }
+}
+@media (max-width: 520px) {
+  #bag button {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 26vw;
+  }
+  #bag svg {
+    display: none;
+  }
+  #bag span {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+  }
+  #actions {
+    bottom: 90px;
+  }
+  #notice {
+    max-width: 85vw;
+    white-space: normal;
+  }
+}
