@@ -1,0 +1,77 @@
+export type Point = { x: number; z: number };
+export function random(seed: number) {
+  return () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+const rng = random(81);
+export const rocks: (Point & { r: number; h: number })[] = [];
+export function fromView(u: number, v: number) {
+  return { x: (u + v) * Math.SQRT1_2, z: (v - u) * Math.SQRT1_2 };
+}
+// Outcrop centres in the opening camera's horizontal and depth axes.
+for (const [u, v, size] of [
+  [-6, -2, 1.15],
+  [4, -4, 1.25],
+  [8, -2, 0.85],
+  [-3, 5, 1.1],
+  [6, 5, 1],
+  [-1, -9, 0.9],
+  [-10, 4, 1],
+  [-13, -5, 1.5],
+  [13, 3, 1.4],
+  [2, 11, 1.2],
+  [-7, 13, 1.6],
+  [10, -12, 1.6],
+  [-8, -15, 1],
+  [16, -6, 1],
+  [-17, 6, 1.3],
+  [0, -19, 1.5],
+  [18, 10, 1],
+  [-16, -12, 1],
+  [-2, 21, 1.6],
+  [16, -14, 1],
+  [-17, 13, 1],
+  [22, 0, 1.5],
+  [-24, 0, 1.6],
+]) {
+  for (let i = 0; i < 19; i++) {
+    const a = i * 2.4,
+      d = Math.sqrt(i) * 0.56;
+    const r = (0.43 + rng() * 0.52) * (1.2 - d * 0.26) * size;
+    rocks.push({
+      ...fromView(
+        u + Math.cos(a) * d * size * 1.25,
+        v + Math.sin(a) * d * size * 0.75,
+      ),
+      r,
+      h: (0.55 + rng() * 3.7) * size * (1.15 - d * 0.35),
+    });
+  }
+}
+export const step = 1 / 60;
+export function move(
+  p: Point,
+  right: number,
+  back: number,
+  angle: number,
+  free: boolean,
+) {
+  const scale =
+    ((free ? 8 : 3.6) * step) / Math.max(1, Math.hypot(right, back));
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const clamp = (n: number) => Math.max(-25, Math.min(25, n));
+  p.x = clamp(p.x + scale * (right * c + back * s));
+  p.z = clamp(p.z + scale * (back * c - right * s));
+  if (free) return;
+  for (let pass = 0; pass < 3; pass++)
+    for (const b of rocks) {
+      const dx = p.x - b.x,
+        dz = p.z - b.z,
+        r = b.r + 0.31;
+      if (dx * dx + dz * dz >= r * r) continue;
+      const k = r / Math.hypot(dx, dz);
+      p.x = b.x + dx * k;
+      p.z = b.z + dz * k;
+    }
+}
