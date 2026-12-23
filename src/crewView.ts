@@ -1,3 +1,4 @@
+import { routine } from "./autonomy";
 import * as T from "three";
 import { geometry } from "./geometry";
 import { suit } from "./suit";
@@ -151,7 +152,7 @@ export function crewView(scene: T.Scene) {
         walk,
         dt,
         !!zone || !!(job?.type === "build" && job.progress && !walk),
-        job?.type === "haul" && job.carrying,
+        (job?.type === "haul" && job.carrying) || !!routine(p).cargo,
       );
       return { hand, zone };
     });

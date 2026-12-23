@@ -1,3 +1,4 @@
+import { routine } from "./autonomy";
 import {
   blocked,
   cancel,
@@ -136,7 +137,7 @@ export function colonyHud(
             ? "Нет связи"
             : task
               ? title(task)
-              : "Ожидание") +
+              : routine(mate.player).status) +
           (mate.vitals.health ? "  · C" : ""),
       );
     }

@@ -130,7 +130,7 @@ type Path = {
   sites: Point[];
   path: Point[] | null;
 };
-const paths = new WeakMap<Job, Map<Point, Path>>();
+const paths = new WeakMap<object, Map<Point, Path>>();
 export function noRoute(j: Job) {
   const byPerson = paths.get(j);
   return (
@@ -143,6 +143,16 @@ function walk(g: Game, j: Job, start: Point, to: Point) {
   const min = j.type === "build" ? specs[j.kind].r + 0.42 : 0;
   const reach =
     j.type === "build" ? min + 0.78 : j.type === "mine" ? 1.72 : 1.55;
+  return approach(g, j, start, to, reach, min);
+}
+export function approach(
+  g: Game,
+  j: object,
+  start: Point,
+  to: Point,
+  reach: number,
+  min = 0,
+) {
   const d = distance(start, to);
   if (d >= min && d <= reach) return "ready";
   const sites = Object.values(g.base.sites);
@@ -222,12 +232,12 @@ function perform(g: Game, j: Job, id: Id) {
   return true;
 }
 
-export function workStep(g: Game, colony: boolean) {
+export function workStep(g: Game, colony: boolean, resting = false) {
   const { jobs } = g.crew;
   if (!jobs.length || !g.vitals.health) return false;
   let changed = false;
   const available: Id[] = [];
-  if (g.crew.mate?.vitals.health) available.push(other(g));
+  if (!resting && g.crew.mate?.vitals.health) available.push(other(g));
   if (colony) available.push(g.crew.active);
   // Do not assign a second delivery to someone carrying a parcel.
   const carriers = new Set(

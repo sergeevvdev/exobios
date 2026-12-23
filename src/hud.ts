@@ -8,7 +8,7 @@ import {
   switchLeader,
   type Id,
 } from "./crew";
-import { workStep } from "./jobs";
+import { crewStep } from "./autonomy";
 import { step } from "./world";
 import { Drill, inReach } from "./mining";
 import { reactions, reserve, veins } from "./ecology";
@@ -118,7 +118,7 @@ export function survivalHud(
       notify("Угроза для экипажа · скорость 1×");
     }
     miningStep(held, step);
-    if (workStep(game, inColony())) save();
+    if (crewStep(game, inColony())) save();
   }
 
   const paused = () =>
