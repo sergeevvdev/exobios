@@ -1,8 +1,21 @@
+import { colonyHud } from "./colonyHud";
+import {
+  danger,
+  other,
+  names,
+  release,
+  rescue,
+  switchLeader,
+  type Id,
+} from "./crew";
+import { workStep } from "./jobs";
+import { step } from "./world";
 import { Drill, inReach } from "./mining";
 import { reactions, reserve, veins } from "./ecology";
 import { construction } from "./construction";
 import { inside, powered, nearby, yieldPerBundle } from "./base";
 import {
+  advance,
   collect,
   items,
   nearest,
@@ -38,7 +51,7 @@ function show(el: HTMLElement, value: string) {
 
 export function survivalHud(
   canvas: HTMLCanvasElement,
-  resetCamera: () => void,
+  resetCamera: (colony: boolean) => void,
 ) {
   let game = newGame();
   let slot: Awaited<ReturnType<typeof load>> | undefined;
@@ -53,7 +66,61 @@ export function survivalHud(
     status = element("saved"),
     problem = element("problem");
   const file = document.querySelector<HTMLInputElement>("#file")!;
-  const camp = construction(canvas, () => game, save, notify);
+  const inColony = () => free && !!game.crew.mate;
+  const camp = construction(canvas, () => game, save, notify, inColony);
+  const colony = colonyHud(
+    canvas,
+    () => game,
+    save,
+    notify,
+    choose,
+    () => take(),
+  );
+  function choose(id: Id) {
+    if (id !== game.crew.active && !switchLeader(game)) return;
+    direct();
+    save();
+  }
+  function direct() {
+    stopMining();
+    camp.cancel();
+    free = false;
+    colony.setSpeed(1);
+    release(game, game.crew.active);
+    resetCamera(false);
+    canvas.focus();
+  }
+  function restoreMode() {
+    if (!game.crew.jobs.some((j) => j.worker === game.crew.active))
+      return direct();
+    free = true;
+    colony.setSpeed(1);
+    resetCamera(true);
+  }
+  function simulate(held: boolean) {
+    const active = game.crew.active;
+    const alive = !!game.crew.mate?.vitals.health;
+    advance(game, step);
+    if (!game.vitals.health) return;
+    if (active !== game.crew.active) {
+      direct();
+      notify("Потеря экипажа · Под управлением " + names[game.crew.active]);
+      save();
+      return;
+    }
+    if (alive && !game.crew.mate?.vitals.health) {
+      colony.setSpeed(1);
+      notify("Потеря экипажа · " + names[other(game)]);
+      save();
+    }
+    if (colony.speed > 1 && danger(game)) {
+      colony.setSpeed(1);
+      notify("Угроза для экипажа · скорость 1×");
+    }
+    miningStep(held, step);
+    if (workStep(game, inColony())) save();
+  }
+
   const paused = () =>
     !ready ||
     dialog.open ||
@@ -160,8 +227,7 @@ export function survivalHud(
   function replace(next: Game) {
     stopMining();
     game = next;
-    resetCamera();
-    free = false;
+    restoreMode();
     until = 0;
     dialog.close();
     if (!game.vitals.health) openMenu();
@@ -215,6 +281,12 @@ export function survivalHud(
   };
   function take(id?: string) {
     if (paused() || free || camp.selected) return;
+    if (!id && rescue(game)) {
+      notify("Мира в команде · Tab — колония · C — смена героя");
+      canvas.focus();
+      save();
+      return;
+    }
     const p = nearest(game);
     if (!p && !id && nearby(game)) return camp.interact();
     if (!p || (id && p.id !== id)) notify("Подойдите ближе к припасам");
@@ -268,10 +340,11 @@ export function survivalHud(
       if (cell.disabled !== disabled) cell.disabled = disabled;
     };
   });
-  function update() {
+  function update(angle: number) {
     for (const render of cells) render();
     const p = free || paused() || camp.selected ? undefined : nearest(game);
-    camp.update(free || paused(), !!p);
+    camp.update((free && !inColony()) || paused(), !!p);
+    colony.update(free, !!camp.selected, angle);
     showVein();
     if (p)
       text(
@@ -279,7 +352,8 @@ export function survivalHud(
         "E  ·  Взять   " +
           (p.item === "alloy" ? "сплав" : supplies[p.item].name.toLowerCase()),
       );
-    const hidden = !p;
+    const hidden =
+      !p || (!button("signal").hidden && !button("signal").disabled);
     if (prompt.hidden !== hidden) prompt.hidden = hidden;
     const v = game.vitals;
     const warning =
@@ -294,7 +368,11 @@ export function survivalHud(
               : v.water <= 20
                 ? "Мало воды · найдите водяной плод"
                 : "";
-    show(notice, performance.now() < until ? message : warning);
+    const alert =
+      game.crew.mate && danger(game) && !warning
+        ? "Проверьте экипаж · Tab"
+        : "";
+    show(notice, performance.now() < until ? message : warning || alert);
     return p;
   }
   document.addEventListener("visibilitychange", () => {
@@ -307,7 +385,12 @@ export function survivalHud(
     },
     camp,
     drill,
-    miningStep,
+    simulate,
+    get speed() {
+      return inColony() ? colony.speed : 1;
+    },
+    inColony,
+    order: colony.command,
     stopMining,
     paused,
     update,
@@ -321,7 +404,7 @@ export function survivalHud(
         unavailable();
       }
       ready = true;
-      resetCamera();
+      restoreMode();
       if (!game.vitals.health) openMenu();
     },
     tick(dt: number) {
@@ -336,12 +419,23 @@ export function survivalHud(
       stopMining();
       camp.cancel();
       free = value;
-      if (free) notify("Свободный обзор · Tab для возврата к персонажу");
+      colony.setSpeed(1);
+      if (!free) release(game, game.crew.active);
+      if (free && !inColony())
+        notify("Свободный обзор · Tab для возврата к персонажу");
       else until = 0;
     },
     key(code: string) {
       if (code === "KeyR" && !free && !camp.selected && !inReach(game))
         notify("Подойдите к золотистой жиле");
+      if (code === "Space" && inColony()) {
+        colony.setSpeed(colony.speed ? 0 : 1);
+        return;
+      }
+      if (code === "KeyC" && game.crew.mate?.vitals.health) {
+        choose(other(game));
+        return;
+      }
       if (camp.key(code)) return;
       if (code === "Escape") openMenu();
       if (code === "KeyE") take();

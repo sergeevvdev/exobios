@@ -28,6 +28,8 @@
     <aside id="camp">
       <button id="build"><kbd>B</kbd> Строить <b id="metal"></b></button>
       <section id="grid" hidden></section>
+      <button id="signal" hidden></button>
+      <button id="partner" hidden></button>
       <button id="mine" hidden>
         <span><kbd>R</kbd><b id="vein"></b></span>
         <span id="response"></span>
@@ -35,6 +37,32 @@
         <i></i>
       </button>
     </aside>
+    <section id="colony" hidden aria-label="Управление колонией">
+      <div id="time">
+        <button id="speed0" title="Остановить время · Пробел">Пауза</button
+        ><button id="speed1">1×</button><button id="speed2">2×</button
+        ><button id="speed4">4×</button>
+      </div>
+      <div id="people">
+        <button id="person0" title="Взять управление">
+          <b></b><small></small>
+        </button>
+        <button id="person1" title="Взять управление">
+          <b></b><small></small>
+        </button>
+      </div>
+      <div id="tasks">
+        <button id="west" title="Добывать сплав на западной жиле">
+          Запад · +4</button
+        ><button id="east" title="Добывать сплав на восточной жиле">
+          Восток · +4
+        </button>
+        <button id="haul"></button>
+      </div>
+      <div id="orders">
+        <small id="empty">Выберите жилу или нажмите B для строительства</small>
+      </div>
+    </section>
     <div id="diagnostics">
       <div id="warning" role="alert" hidden></div>
       <output hidden></output>
@@ -57,6 +85,10 @@
       <span><kbd>Колесо</kbd> Масштаб</span>
       <span><kbd>F</kbd> FPS</span>
     </footer>
+    <footer id="colonyKeys">
+      <span><kbd>WASD</kbd> Камера</span><span><kbd>B</kbd> Строить</span
+      ><span><kbd>Пробел</kbd> Время</span><span><kbd>Tab</kbd> К герою</span>
+    </footer>
     <dialog aria-labelledby="title">
       <h2 id="title">Пауза</h2>
       <p id="reason"></p>
@@ -78,6 +110,12 @@
         Удерживайте <kbd>R</kbd> рядом с золотистой жилой, чтобы добывать сплав.
         Когда волокна образуют панцирь, добыча замедлится. Смените место или
         дайте жиле отдохнуть.
+      </p>
+      <p>
+        Откройте капсулу клавишей <kbd>E</kbd>. После спасения
+        <kbd>Tab</kbd> открывает управление колонией, <kbd>C</kbd> меняет героя.
+        В колонии нажмите пробел для планирования на паузе. Выберите имя для
+        ручного управления.
       </p>
       <button id="resume">Продолжить <kbd>Esc</kbd></button>
       <p id="saved" role="status"></p>

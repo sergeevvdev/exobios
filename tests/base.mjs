@@ -125,7 +125,7 @@ test("migrate v1 inventory without minting materials, reject impossible sites or
   delete legacy.ecology;
   legacy.bag.oxygen = 1;
   const g = restore(legacy);
-  assert.equal(g.version, 3);
+  assert.equal(g.version, 4);
   assert.equal(g.bag.oxygen, 1);
   assert.equal(alloy(g), 0);
   assert.equal(restore({ ...legacy, taken: ["o1", "a1"] }), null);

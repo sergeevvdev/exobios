@@ -1,3 +1,4 @@
+import { pod, podRadius } from "./crew.ts";
 import { zones, veins, radius, type Zone } from "./ecology.ts";
 import { rocks, type Point } from "./world.ts";
 import { pickups, items, stackLimit, type Item } from "./supplies.ts";
@@ -116,6 +117,15 @@ export function placementError(g: Game, kind: Kind, p: Point) {
   const d = distance(g.player, p);
   if (d > buildRange) return "Подойдите ближе";
   if (d < specs[kind].r + 0.4) return "Отойдите от места установки";
+  return siteError(g, kind, p);
+}
+export function siteError(g: Game, kind: Kind, p: Point) {
+  const landing = pod(g);
+  if (landing && distance(p, landing) < specs[kind].r + podRadius + 0.3)
+    return "Рядом спасательная капсула";
+  const mate = g.crew.mate;
+  if (mate?.vitals.health && distance(mate.player, p) < specs[kind].r + 0.4)
+    return "На площадке напарник";
   if (zones.some((id) => overlaps(kind, p, id))) return "Мешает рудная жила";
   return obstruction(g, kind, p);
 }
@@ -143,6 +153,8 @@ export function obstacles(g: Game) {
     const p = g.base.sites[k];
     if (p) result.push({ ...p, r: specs[k].r });
   }
+  const landing = pod(g);
+  if (landing) result.push({ ...landing, r: podRadius });
   return result;
 }
 

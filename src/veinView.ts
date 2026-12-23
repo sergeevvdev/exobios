@@ -2,7 +2,7 @@ import * as T from "three";
 import { covered } from "./base";
 import { veins, zones, reserve } from "./ecology";
 import { geometry } from "./geometry";
-import type { Drill } from "./mining";
+import type { Zone } from "./ecology";
 import type { Game } from "./survival";
 import { random } from "./world";
 
@@ -207,10 +207,15 @@ export function veinView(scene: T.Scene) {
     new T.MeshBasicMaterial({ color: 0xffe6a1 }),
   );
   cutter.add(new T.Mesh(tool.finish(), surface), ray, sparks);
-  scene.add(cutter);
+  const cutters = [cutter, cutter.clone()];
+  scene.add(...cutters);
   const target = new V();
   let clock = 0;
-  return (game: Game, drill: Drill, hand: T.Object3D, dt: number) => {
+  return (
+    game: Game,
+    workers: { zone: Zone | undefined; hand: T.Object3D }[],
+    dt: number,
+  ) => {
     clock += dt;
     for (const { id, root, stone, spot, roots, plates } of patches) {
       root.visible = !covered(game, id);
@@ -231,21 +236,25 @@ export function veinView(scene: T.Scene) {
       spot.scale.setScalar(1.7 + reach * 2.3);
       spot.material.opacity = 0.52 + 0.42 * reach;
     }
-    const id = drill.zone;
-    cutter.visible = !!id;
-    if (id) {
-      hand.getWorldPosition(cutter.position);
-      target.set(
-        veins[id].x,
-        0.72 + 0.17 * game.ecology[id].stage,
-        veins[id].z,
-      );
-      cutter.lookAt(target);
-      const length = target.distanceTo(cutter.position);
-      ray.scale.z = Math.max(0, length - 0.35);
-      ray.position.z = (length + 0.35) / 2;
-      sparks.position.z = length;
-      sparks.scale.setScalar(1 + 0.36 * Math.sin(clock * 43));
-    }
+    workers.forEach(({ zone: id, hand }, i) => {
+      const cutter = cutters[i],
+        ray = cutter.children[1],
+        sparks = cutter.children[2];
+      cutter.visible = !!id;
+      if (id) {
+        hand.getWorldPosition(cutter.position);
+        target.set(
+          veins[id].x,
+          0.72 + 0.17 * game.ecology[id].stage,
+          veins[id].z,
+        );
+        cutter.lookAt(target);
+        const length = target.distanceTo(cutter.position);
+        ray.scale.z = Math.max(0, length - 0.35);
+        ray.position.z = (length + 0.35) / 2;
+        sparks.position.z = length;
+        sparks.scale.setScalar(1 + 0.36 * Math.sin(clock * 43));
+      }
+    });
   };
 }

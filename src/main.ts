@@ -1,15 +1,15 @@
 import { veinView } from "./veinView";
 import { veins, zones, reactions } from "./ecology";
 import { outpost } from "./modules";
-import { distance as separation, obstacles } from "./base";
+import { obstacles } from "./base";
 import "./style.css";
-import { advance } from "./survival";
+import { mineOrder } from "./jobs";
 import { survivalHud } from "./hud";
 import { fieldSupplies } from "./props";
 import * as T from "three";
 import { move, step } from "./world";
 import { terrain } from "./terrain";
-import { suit } from "./suit";
+import { crewView } from "./crewView";
 const canvas = document.querySelector("canvas")!,
   out = document.querySelector("output")!,
   quality = document.querySelector<HTMLButtonElement>("#quality")!;
@@ -48,7 +48,7 @@ sun.shadow.normalBias = 0.035;
 sun.shadow.bias = -0.0002;
 scene.add(sun);
 const landscape = terrain(scene),
-  hero = suit(scene);
+  drawCrew = crewView(scene);
 const props = fieldSupplies(scene);
 const drawBase = outpost(scene);
 const drawVeins = veinView(scene);
@@ -92,22 +92,15 @@ function toggle() {
 quality.onclick = toggle;
 window.onresize = resize;
 resize();
-function mode() {
-  document.querySelector("#mode")!.textContent = free
-    ? "Свободный обзор"
-    : "Персонаж";
-}
-mode();
-const hud = survivalHud(canvas, () => {
-  free = false;
+const hud = survivalHud(canvas, (colony) => {
+  free = colony;
   keys.clear();
-  mode();
   Object.assign(focus, hud.game.player);
 });
 canvas.focus();
 canvas.onpointerdown = () => canvas.focus();
 canvas.onclick = (e) => {
-  if (free || hud.paused()) return;
+  if ((free && !hud.inColony()) || hud.paused()) return;
   if (hud.camp.selected) {
     track(e);
     const p = groundPoint();
@@ -119,7 +112,16 @@ canvas.onclick = (e) => {
     1 - (2 * e.offsetY) / canvas.clientHeight,
     camera,
   );
-  if (target) hud.take(target.id);
+  if (hud.inColony()) {
+    if (target && target.item !== "alloy")
+      return hud.order({ type: "haul", id: target.id, carrying: false });
+    track(e);
+    const p = groundPoint();
+    if (p)
+      for (const id of zones)
+        if (Math.hypot(p.x - veins[id].x, p.z - veins[id].z) < 1.25)
+          hud.order(mineOrder(id));
+  } else if (target) hud.take(target.id);
 };
 canvas.onkeydown = (e) => {
   if (hud.paused() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -130,7 +132,6 @@ canvas.onkeydown = (e) => {
   if (e.code === "Tab") {
     free = !free;
     hud.setFree(free);
-    mode();
   }
   hud.key(e.code);
   if (e.code === "KeyF") out.hidden = !out.hidden;
@@ -164,7 +165,7 @@ let previous = performance.now(),
   sample = previous,
   frames = 0,
   acc = 0,
-  facing = 0.64;
+  cameraAcc = 0;
 const info = context.getExtension("WEBGL_debug_renderer_info");
 const gpu = context.getParameter(
   info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER,
@@ -173,51 +174,40 @@ function frame(now: number) {
   const dt = hud.paused()
     ? 0
     : Math.min(0.25, Math.max(0, now - previous) / 1000);
-  const player = hud.game.player;
   previous = now;
-  acc += dt;
-  const old = { ...player };
-  const solids = obstacles(hud.game);
-  while (acc >= step && !hud.paused()) {
-    advance(hud.game, step);
-    if (!hud.game.vitals.health) {
+  cameraAcc += dt;
+  while (cameraAcc >= step) {
+    angle += axis("X", "Z") * step * 1.65;
+    if (free) move(focus, axis("D", "A"), axis("S", "W"), angle, true);
+    cameraAcc -= step;
+  }
+  const rate = hud.speed;
+  acc += dt * rate;
+  let elapsed = 0;
+  while (acc >= step && !hud.paused() && hud.speed) {
+    if (!free)
+      move(
+        hud.game.player,
+        axis("D", "A"),
+        axis("S", "W"),
+        angle,
+        false,
+        obstacles(hud.game),
+      );
+    hud.simulate(keys.has("KeyR"));
+    elapsed += step;
+    acc -= step;
+    if (hud.speed !== rate || !hud.game.vitals.health) {
       acc = 0;
       break;
     }
-    angle += axis("X", "Z") * step * 1.65;
-    move(
-      free ? focus : player,
-      axis("D", "A"),
-      axis("S", "W"),
-      angle,
-      free,
-      solids,
-    );
-    hud.miningStep(keys.has("KeyR"), step);
-    acc -= step;
   }
-  if (dt) hud.tick(dt);
-  const dx = player.x - old.x,
-    dz = player.z - old.z,
-    distance = Math.hypot(dx, dz);
-  const drilling = hud.drill.zone;
-  if (drilling)
-    facing = Math.atan2(
-      veins[drilling].x - player.x,
-      veins[drilling].z - player.z,
-    );
-  else if (distance > 0.00001) facing = Math.atan2(dx, dz);
-  const diff = facing - hero.root.rotation.y;
-  hero.root.rotation.y +=
-    Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-17 * dt));
-  const shelter = hud.game.base.sites.shelter;
-  const lift = shelter
-    ? T.MathUtils.clamp((1.57 - separation(player, shelter)) * 0.8, 0, 0.2)
-    : 0;
-  hero.root.position.set(player.x, lift, player.z);
-  hero.animate(distance, dt, !!drilling);
-  drawVeins(hud.game, hud.drill, hero.hand, dt);
-  landscape.time.value += dt;
+  if (elapsed) hud.tick(elapsed);
+  const player = hud.game.player;
+  const simulated = dt * hud.speed;
+  const workers = drawCrew(hud.game, hud.drill, simulated);
+  drawVeins(hud.game, workers, simulated);
+  landscape.time.value += simulated;
   landscape.clearSites(hud.game.base.sites);
   const follow = 1 - Math.exp(-8 * dt);
   if (!free) {
@@ -237,10 +227,10 @@ function frame(now: number) {
   );
   camera.lookAt(focus.x, 0.72, focus.z);
   camera.updateMatrixWorld();
-  props.draw(hud.game, hud.update());
+  props.draw(hud.game, hud.update(angle));
   drawBase(
     hud.game,
-    dt,
+    simulated,
     angle,
     hud.camp.plan(hud.camp.selected ? groundPoint() : undefined),
   );

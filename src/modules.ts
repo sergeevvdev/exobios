@@ -295,7 +295,10 @@ export function outpost(scene: T.Scene) {
     const active = powered(g);
     home.update(
       active,
-      !!sites.shelter && distance(g.player, sites.shelter) < 2.13,
+      !!sites.shelter &&
+        (distance(g.player, sites.shelter) < 2.13 ||
+          (!!g.crew.mate?.vitals.health &&
+            distance(g.crew.mate.player, sites.shelter) < 2.13)),
       angle,
       g.player,
     );

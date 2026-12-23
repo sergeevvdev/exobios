@@ -122,12 +122,12 @@ test("version 2 bases covering deposits survive the upgrade without disturbing t
   delete old.ecology;
   old.base.sites.generator = { x: veins.west.x, z: veins.west.z };
   const g = restore(old);
-  assert.equal(g.version, 3);
+  assert.equal(g.version, 4);
   assert.deepEqual(g.ecology, freshEcology());
   assert.equal(covered(g, "west"), true);
   assert.equal(inReach(g), undefined);
   assert.deepEqual(restore(g), g);
-  assert.equal(obstacles(g).length, 2);
+  assert.equal(obstacles(g).length, 3);
   assert.ok(placeModule(g, "generator", { x: -1.5, z: -1 }));
   assert.equal(inReach(g), "west");
 });

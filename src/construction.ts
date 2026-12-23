@@ -1,3 +1,4 @@
+import { buildError, enqueue } from "./jobs";
 import {
   alloy,
   buildRange,
@@ -30,6 +31,7 @@ export function construction(
   current: () => Game,
   save: () => void,
   notify: (message: string) => void,
+  colony: () => boolean,
 ) {
   let selected: Kind | undefined;
   const depot = el("depot") as HTMLDialogElement;
@@ -51,11 +53,14 @@ export function construction(
     el("planning").hidden = !kind;
     el("bag").hidden = !!kind;
     controls.forEach((b, i) => {
+      b.disabled = colony() && !!current().base.sites[kinds[i]];
       b.setAttribute("aria-pressed", String(kind === kinds[i]));
       write(
         b.querySelector("small")!,
         current().base.sites[kinds[i]]
-          ? "Перенести"
+          ? colony()
+            ? "Установлен"
+            : "Перенести"
           : specs[kinds[i]].cost + " спл.",
       );
     });
@@ -114,8 +119,10 @@ export function construction(
   function update(blocked: boolean, hasPickup: boolean) {
     const g = current();
     const { generator, shelter, depot } = g.base.sites;
-    const action = !blocked && !selected && nearby(g);
-    if (build.disabled !== blocked) build.disabled = blocked;
+    const action = !colony() && !blocked && !selected && nearby(g);
+    const disabled =
+      blocked || (colony() && kinds.every((k) => g.base.sites[k]));
+    if (build.disabled !== disabled) build.disabled = disabled;
     write(el("metal"), alloy(g) + " спл.");
     const rows = [];
     if (generator)
@@ -152,7 +159,9 @@ export function construction(
     if (!selected) return;
     const g = current(),
       sites = g.base.sites;
-    const error = point ? placementError(g, selected, point) : "";
+    const error = point
+      ? (colony() ? buildError : placementError)(g, selected, point)
+      : "";
     const other =
       selected === "generator"
         ? sites.shelter
@@ -173,14 +182,20 @@ export function construction(
       info ||
       (!point
         ? "Наведите на грунт"
-        : (sites[selected] ? "Перенести" : "Установить") +
+        : (colony()
+            ? "Поручить"
+            : sites[selected]
+              ? "Перенести"
+              : "Установить") +
           " · щелчок" +
           connection);
     write(
       hint,
       line +
         "\n" +
-        `До ${buildRange} м от героя · Питание до ${powerRange} м · Esc — отмена`,
+        (colony()
+          ? "Строительство по очереди · Esc — отмена"
+          : `До ${buildRange} м от героя · Питание до ${powerRange} м · Esc — отмена`),
     );
     if (hint.dataset.invalid !== String(!!error))
       hint.dataset.invalid = String(!!error);
@@ -189,6 +204,15 @@ export function construction(
   function place(point: Point) {
     if (!selected) return;
     const g = current();
+    if (colony()) {
+      const error = buildError(g, selected, point);
+      if (error) return notify(error);
+      if (!enqueue(g, { type: "build", kind: selected, point }))
+        return notify("Проверьте очередь и соседние площадки");
+      select();
+      save();
+      return;
+    }
     if (placeModule(g, selected, point)) {
       notify(
         selected === "generator"

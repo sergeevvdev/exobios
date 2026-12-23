@@ -1,18 +1,18 @@
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-export function suit(scene: T.Scene) {
+export function suit(scene: T.Scene, medic = false) {
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);
   scene.add(root);
-  const ivory = 0xefe9d8,
+  const ivory = medic ? 0x52acae : 0xefe9d8,
     iron = 0x30374c,
     rubber = 0x181b2b,
-    amber = 0xeb783a;
+    amber = medic ? 0xf9d39b : 0xeb783a;
   const materials = new Map<number, T.MeshStandardMaterial>();
   function part(
-    parent: T.Group,
+    parent: T.Object3D,
     color: number,
     x: number,
     y: number,
@@ -49,7 +49,7 @@ export function suit(scene: T.Scene) {
   head.position.set(0, 1.725, 0.026);
   const skin = 0xeaa071,
     shade = 0xb96248,
-    hair = 0x392631;
+    hair = medic ? 0x743b2d : 0x392631;
   part(head, ivory, 0, 0, -0.061, 0.509, 0.516, 0.422, true);
   part(head, rubber, 0, 0, 0.026, 0.467, 0.467, 0.334, true);
   part(head, iron, 0, -0.166, 0.061, 0.41, 0.13, 0.32, true);
@@ -134,7 +134,7 @@ export function suit(scene: T.Scene) {
     joints.push(hip, knee, shoulder, elbow);
     limbs.push({ s, hip, knee, shoulder, elbow });
     // Padded textile folds over the joints, reinforced knees and soft gloves.
-    const cloth = 0xc6c4ba;
+    const cloth = medic ? 0x497489 : 0xc6c4ba;
     part(hip, cloth, 0, -0.208, 0, 0.244, 0.559, 0.275, true);
     part(hip, iron, s * 0.08, -0.209, 0, 0.099, 0.18, 0.186);
     part(hip, amber, s * 0.116, -0.18, 0, 0.041, 0.046, 0.169);
@@ -175,6 +175,13 @@ export function suit(scene: T.Scene) {
         true,
       ).rotation.z = -0.19 * s;
     }
+  }
+  if (medic) {
+    root.scale.setScalar(0.96);
+    face(hair, 0.068, 0.136, 0.203, 0.19, 0.099, 0.098).rotation.z = -0.49;
+    part(body, ivory, 0, 1.22, -0.45, 0.29, 0.26, 0.04);
+    part(body, amber, 0, 1.22, -0.48, 0.21, 0.057, 0.015);
+    part(body, amber, 0, 1.22, -0.48, 0.057, 0.21, 0.015);
   }
   // One vertex-coloured draw per rigid segment, retaining the reflective visor.
   const fabric = new T.MeshStandardMaterial({
@@ -252,13 +259,16 @@ export function suit(scene: T.Scene) {
   const hand = new T.Object3D();
   hand.position.set(0, -0.335, 0.01);
   limbs[0].elbow.add(hand);
+  const crate = part(body, 0xe29d55, 0, 0.98, -0.438, 0.48, 0.32, 0.32);
+  part(crate, iron, 0, 0, -0.5, 0.18, 1.03, 0.04);
   let phase = 0,
     stride = 0,
     breath = 0;
   return {
     root,
     hand,
-    animate(distance: number, dt: number, mining: boolean) {
+    animate(distance: number, dt: number, mining: boolean, carrying = false) {
+      crate.visible = carrying;
       phase += distance * 3.86;
       breath += dt * 2.35;
       stride +=

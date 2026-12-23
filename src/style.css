@@ -481,3 +481,115 @@ button:disabled {
     max-width: 175px;
   }
 }
+#signal,
+#partner {
+  font-size: 12px;
+  color: #b3f2e6;
+}
+#signal:disabled {
+  opacity: 1;
+  color: #ffce96;
+}
+#colony {
+  position: absolute;
+  right: 20px;
+  top: 82px;
+  width: 244px;
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  z-index: 2;
+  background: #101b29ed;
+  max-height: calc(100vh - 210px);
+  overflow: auto;
+}
+#time,
+#tasks,
+#people,
+#orders {
+  display: grid;
+  gap: 5px;
+}
+#time {
+  grid-template-columns: 1.55fr repeat(3, 1fr);
+}
+#tasks {
+  grid-template-columns: 1fr 1fr;
+}
+#haul {
+  grid-column: span 2;
+}
+#colony button {
+  font-size: 12px;
+  justify-content: center;
+  box-shadow: none;
+  padding: 7px;
+  gap: 6px;
+}
+#colony button[aria-pressed="true"] {
+  background: #21444a;
+  border-color: #76d5c4;
+}
+#people button {
+  justify-content: space-between;
+  color: #f5debb;
+}
+#people #person1 {
+  color: #8fe0dc;
+}
+#colony small {
+  font-size: 11px;
+  color: #c5d6e0;
+  line-height: 1.5;
+}
+#orders {
+  border-top: 1px solid #aacddd35;
+  padding-top: 9px;
+}
+#orders > div {
+  display: grid;
+  grid-template-columns: 1fr 28px 28px;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+#orders small {
+  display: block;
+}
+#orders button {
+  font-size: 16px;
+  padding: 4px;
+}
+#orders button:last-child {
+  color: #f3a596;
+}
+body.colony #bag,
+body.colony footer:not(#colonyKeys),
+body:not(.colony) #colonyKeys {
+  display: none;
+}
+body.colony #diagnostics {
+  right: 302px;
+}
+body.colony #grid {
+  pointer-events: none;
+}
+@media (max-width: 850px), (max-height: 570px) {
+  #colony {
+    top: 68px;
+    right: 8px;
+    gap: 6px;
+    padding: 7px;
+    width: 218px;
+    max-height: calc(100vh - 155px);
+  }
+  #colony button {
+    padding: 4px;
+  }
+  #colony small {
+    font-size: 10px;
+  }
+  body.colony #diagnostics {
+    right: 250px;
+  }
+}
