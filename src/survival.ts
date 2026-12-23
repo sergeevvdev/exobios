@@ -12,7 +12,8 @@ import {
   type Job,
 } from "./crew.ts";
 import { freshEcology, restoreEcology, settle, zones } from "./ecology.ts";
-import { rocks } from "./world.ts";
+import { regions, transit } from "./regions.ts";
+import { geology } from "./world.ts";
 import {
   items,
   pickups,
@@ -34,7 +35,8 @@ export * from "./supplies.ts";
 const rates = { oxygen: 0.28, water: 0.18, suffocation: 2, dehydration: 1 };
 export function newGame() {
   return {
-    version: 5 as const,
+    version: 6 as const,
+    world: regions(),
     field: field(),
     crew: emptyCrew(),
     ecology: freshEcology(),
@@ -50,6 +52,7 @@ export type Game = ReturnType<typeof newGame>;
 export function advance(game: Game, seconds: number) {
   if (!game.vitals.health) return;
   settle(game.ecology, seconds);
+  transit(game, seconds);
   defend(game, seconds);
   const { mate, active } = game.crew;
   if (mate?.vitals.health) {
@@ -131,7 +134,8 @@ export function restore(raw: unknown): Game | null {
       raw.version !== 2 &&
       raw.version !== 3 &&
       raw.version !== 4 &&
-      raw.version !== 5) ||
+      raw.version !== 5 &&
+      raw.version !== 6) ||
     !record(raw.player) ||
     !record(raw.vitals) ||
     !record(raw.bag)
@@ -139,7 +143,12 @@ export function restore(raw: unknown): Game | null {
     return null;
   const { x, z } = raw.player;
   if (!bounded(x, -25, 25) || !bounded(z, -25, 25)) return null;
-  if (rocks.some((r) => Math.hypot(x - r.x, z - r.z) < r.r)) return null;
+  if (
+    geology(
+      raw.version === 6 && record(raw.world) && raw.world.remote === true,
+    ).some((r) => Math.hypot(x - r.x, z - r.z) < r.r)
+  )
+    return null;
   const ids = raw.taken;
   if (
     !Array.isArray(ids) ||
@@ -165,8 +174,9 @@ export function restore(raw: unknown): Game | null {
     if (!ecology) return null;
     result.ecology = ecology;
   }
+  if (raw.version === 6 && !restoreWorld(result, raw.world)) return null;
   if (raw.version !== 1 && !restoreBase(result, raw.base)) return null;
-  if (raw.version === 5) {
+  if (raw.version >= 5) {
     const f = restoreField(raw.field);
     if (!f) return null;
     result.field = f;
@@ -189,7 +199,13 @@ export function restore(raw: unknown): Game | null {
         held,
         0,
         Math.min(
-          found - result.base.stock[key] - (result.crew.mate?.bag[key] ?? 0),
+          found +
+            pickups.filter(
+              (p) => p.item === key && result.world.other.taken.includes(p.id),
+            ).length -
+            result.world.other.base.stock[key] -
+            result.base.stock[key] -
+            (result.crew.mate?.bag[key] ?? 0),
           stackLimit,
         ),
       ) ||
@@ -240,7 +256,10 @@ function restoreCrew(g: Game, data: unknown) {
     return (
       data.active === 0 &&
       !data.jobs.length &&
-      clearLanding(g, landings[data.landing])
+      clearLanding(
+        g.world.remote ? { ...g, base: g.world.other.base } : g,
+        landings[data.landing],
+      )
     );
   if (!record(m) || !record(m.player) || !record(m.vitals) || !record(m.bag))
     return false;
@@ -248,7 +267,7 @@ function restoreCrew(g: Game, data: unknown) {
   if (
     !bounded(x, -25, 25) ||
     !bounded(z, -25, 25) ||
-    rocks.some((r) => distance({ x, z }, r) < r.r)
+    geology(g.world.remote).some((r) => distance({ x, z }, r) < r.r)
   )
     return false;
   const mate: Person = {
@@ -327,5 +346,51 @@ function restoreCrew(g: Game, data: unknown) {
     targets.add(key);
     g.crew.jobs.push(job);
   }
+  return true;
+}
+
+function restoreWorld(g: Game, raw: unknown) {
+  if (
+    !record(raw) ||
+    typeof raw.remote !== "boolean" ||
+    !record(raw.station) ||
+    !record(raw.other)
+  )
+    return false;
+  const { running, progress, produced, delivered, flight } = raw.station;
+  const { taken } = raw.other;
+  const ecology = restoreEcology(raw.other.ecology),
+    f = restoreField(raw.other.field);
+  if (
+    !ecology ||
+    !f ||
+    !Array.isArray(taken) ||
+    new Set(taken).size !== taken.length ||
+    !taken.every((id) => pickups.some((p) => p.id === id))
+  )
+    return false;
+  const limit = (raw.remote ? g.ecology : ecology).east.mined;
+  if (
+    typeof running !== "boolean" ||
+    !bounded(progress, 0, 1) ||
+    progress === 1 ||
+    !bounded(produced, 0, limit) ||
+    !Number.isInteger(produced) ||
+    !bounded(delivered, 0, produced) ||
+    !Number.isInteger(delivered) ||
+    !bounded(flight, 0, 4) ||
+    produced - delivered !== Number(flight > 0)
+  )
+    return false;
+  g.world.remote = raw.remote;
+  g.world.station = { running, progress, produced, delivered, flight };
+  const other = newGame();
+  other.player = { x: 100, z: 100 };
+  other.world.remote = !raw.remote;
+  other.world.station = g.world.station;
+  other.taken = [...taken];
+  other.ecology = ecology;
+  if (!restoreBase(other, raw.other.base)) return false;
+  g.world.other = { base: other.base, ecology, taken: other.taken, field: f };
   return true;
 }

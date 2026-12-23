@@ -41,7 +41,7 @@ export function member(g: Game, id: Id): Person | null {
   return g.crew.active === id ? g : g.crew.mate;
 }
 export function pod(g: Game) {
-  return g.crew.mate ? null : landings[g.crew.landing];
+  return g.world.remote || g.crew.mate ? null : landings[g.crew.landing];
 }
 export function rescue(g: Game) {
   const p = pod(g);

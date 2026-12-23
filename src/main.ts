@@ -1,3 +1,4 @@
+import { reef } from "./reef";
 import { fauna } from "./fauna";
 import { veinView } from "./veinView";
 import { veins, zones, reactions } from "./ecology";
@@ -48,7 +49,10 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.035;
 sun.shadow.bias = -0.0002;
 scene.add(sun);
-const landscape = terrain(scene),
+const home = new T.Group();
+scene.add(home);
+const drawRegion = reef(scene, home);
+const landscape = terrain(home),
   drawCrew = crewView(scene);
 const props = fieldSupplies(scene);
 const drawBase = outpost(scene);
@@ -195,6 +199,7 @@ function frame(now: number) {
         angle,
         false,
         obstacles(hud.game),
+        hud.game.world.remote,
       );
     hud.simulate(keys.has("KeyR"));
     elapsed += step;
@@ -237,6 +242,7 @@ function frame(now: number) {
     angle,
     hud.camp.plan(hud.camp.selected ? groundPoint() : undefined),
   );
+  drawRegion(hud.game);
   renderer.render(scene, camera);
   frames++;
   if (now - sample >= 1000) {

@@ -1,3 +1,6 @@
+import { travel, toggleRig } from "./regions";
+import { rig } from "./world";
+import { distance } from "./base";
 import { action, near, threatened } from "./field";
 import { colonyHud } from "./colonyHud";
 import {
@@ -122,9 +125,54 @@ export function survivalHud(
     if (crewStep(game, inColony())) save();
   }
 
+  const map = element("map") as HTMLDialogElement;
+  function atlas() {
+    camp.cancel();
+    stopMining();
+    const { station: s, remote } = game.world;
+    element("route").classList.toggle("remote", remote);
+    text(
+      element("summary"),
+      "Буровая · " +
+        (s.running ? "работает" : "остановлена") +
+        " · Доставлено " +
+        s.delivered +
+        " · В пути " +
+        (s.produced - s.delivered) +
+        " · Остаток жилы " +
+        (reserve - (remote ? game : game.world.other).ecology.east.mined),
+    );
+    button("go").disabled = !!game.crew.jobs.length;
+    text(
+      button("go"),
+      game.crew.jobs.length
+        ? "Завершите или отмените задания"
+        : remote
+          ? "В Пустоши"
+          : "На Стеклянный риф",
+    );
+    map.showModal();
+  }
+  button("atlas").onclick = atlas;
+  button("go").onclick = () => {
+    if (travel(game)) {
+      map.close();
+      direct();
+      save();
+    }
+  };
+  button("back").onclick = () => map.close();
+  map.onclose = () => canvas.focus();
+  function pump() {
+    if (!free && toggleRig(game)) save();
+    else notify("Подойдите к буровой на рифе");
+    canvas.focus();
+  }
+  button("pump").onclick = pump;
   const paused = () =>
     !ready ||
     dialog.open ||
+    map.open ||
     camp.inDepot ||
     document.hidden ||
     game.vitals.health === 0;
@@ -347,6 +395,31 @@ export function survivalHud(
     camp.update((free && !inColony()) || paused(), !!p);
     colony.update(free, !!camp.selected, angle);
     showVein();
+    const { station: s, remote } = game.world;
+    text(
+      element("region"),
+      (remote ? "Стеклянный риф" : "Пустоши") +
+        (s.flight
+          ? " · Груз " + Math.ceil(s.flight) + " с"
+          : s.running
+            ? " · Бурение"
+            : ""),
+    );
+    button("pump").hidden = !remote || free || !!camp.selected;
+    if (remote) {
+      const d = distance(game.player, rig);
+      button("pump").disabled = d > 2.35 || game.ecology.east.mined === reserve;
+      text(
+        button("pump"),
+        game.ecology.east.mined === reserve
+          ? "Жила исчерпана"
+          : d > 2.35
+            ? "Буровая · " + Math.ceil(d) + " м"
+            : s.running
+              ? "P · Остановить " + Math.floor(s.progress * 100) + "%"
+              : "P · Запустить буровую",
+      );
+    }
     const z = near(game),
       f = game.field;
     const threat = threatened(game, "west")
@@ -469,7 +542,9 @@ export function survivalHud(
         choose(other(game));
         return;
       }
+      if (code === "KeyM") return atlas();
       if (camp.key(code)) return;
+      if (code === "KeyP") return pump();
       if (!free && ["KeyT", "KeyQ", "KeyV"].includes(code)) {
         const result = action(game, code);
         if (result) notify(result);

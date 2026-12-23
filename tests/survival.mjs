@@ -98,7 +98,7 @@ test("reject malformed, unsupported and inconsistent save data", () => {
   for (const raw of [
     null,
     {},
-    { ...g, version: 6 },
+    { ...g, version: 7 },
     { ...g, player: { x: 26, z: 0 } },
     { ...g, player: { x: NaN, z: 0 } },
     { ...g, taken: ["x"] },

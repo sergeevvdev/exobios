@@ -26,7 +26,9 @@
       <button id="menu">Пауза <kbd>Esc</kbd></button>
     </header>
     <aside id="camp">
-      <button id="build"><kbd>B</kbd> Строить <b id="metal"></b></button>
+      <button id="atlas"><kbd>M</kbd><b id="region"></b></button
+      ><button id="pump" hidden></button
+      ><button id="build"><kbd>B</kbd> Строить <b id="metal"></b></button>
       <section id="grid" hidden></section>
       <button id="signal" hidden></button>
       <button id="partner" hidden></button>
@@ -138,6 +140,17 @@
       <p>Переносите припасы по одному. Пока склад открыт, время остановлено.</p>
       <div id="stock"></div>
       <button id="leave">Закрыть <kbd>Esc</kbd></button>
+    </dialog>
+    <dialog id="map">
+      <h2>Маршрут экспедиции</h2>
+      <section id="route"><b>Пустоши</b> <i></i> <b>Стеклянный риф</b></section>
+      <p id="summary"></p>
+      <p>
+        Команда перемещается вместе. Базы и сплав остаются на месте. На рифе
+        идите к буровой справа вверху и нажмите P. Она отправляет сплав в
+        Пустоши.
+      </p>
+      <button id="go"></button><button id="back">Закрыть · Esc</button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

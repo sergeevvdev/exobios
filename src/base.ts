@@ -1,6 +1,6 @@
 import { pod, podRadius } from "./crew.ts";
 import { zones, veins, radius, type Zone } from "./ecology.ts";
-import { rocks, type Point } from "./world.ts";
+import { geology, type Point } from "./world.ts";
 import { pickups, items, stackLimit, type Item } from "./supplies.ts";
 import type { Game } from "./survival.ts";
 
@@ -31,6 +31,7 @@ export function alloy(g: Game) {
     (p) => p.item === "alloy" && g.taken.includes(p.id),
   ).length;
   return (
+    (g.world.remote ? -g.world.station.produced : g.world.station.delivered) +
     found * yieldPerBundle +
     zones.reduce((n, id) => n + g.ecology[id].mined, 0) -
     kinds.reduce((cost, k) => cost + (g.base.sites[k] ? specs[k].cost : 0), 0)
@@ -98,7 +99,8 @@ function obstruction(g: Game, kind: Kind, p: Point) {
     Math.max(Math.abs(p.x), Math.abs(p.z)) + r > 25
   )
     return "За границей карты";
-  if (rocks.some((b) => distance(b, p) < b.r + r + 0.15)) return "Мешает скала";
+  if (geology(g.world.remote).some((b) => distance(b, p) < b.r + r + 0.15))
+    return "Мешает скала";
   if (pickups.some((b) => !g.taken.includes(b.id) && distance(b, p) < r + 0.53))
     return "Сначала соберите предметы";
   for (const k of kinds) {

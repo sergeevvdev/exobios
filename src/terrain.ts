@@ -58,7 +58,7 @@ class Batch {
   line(a: T.Vector3, b: T.Vector3) {
     this.edges.push(...a.toArray(), ...b.toArray());
   }
-  finish(scene: T.Scene, material = stone) {
+  finish(scene: T.Object3D, material = stone) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("color", new T.Float32BufferAttribute(this.rgb, 3));
@@ -225,7 +225,7 @@ function garden(b: Batch, x: number, z: number, size: number) {
     }
   }
 }
-export function terrain(scene: T.Scene) {
+export function terrain(scene: T.Object3D) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 3072;
   const ctx = canvas.getContext("2d")!;

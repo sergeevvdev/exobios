@@ -609,3 +609,55 @@ body.colony #grid {
     font-size: 11px;
   }
 }
+#route {
+  justify-content: space-between;
+  font-size: 13px;
+}
+#route:not(.remote) b:first-child,
+#route.remote b:last-child {
+  color: #ffcb98;
+}
+#map button {
+  margin-top: 10px;
+  width: 100%;
+}
+#pump,
+#atlas {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+#pump {
+  color: #ffca91;
+}
+#route {
+  padding: 18px 10px;
+  background:
+    radial-gradient(ellipse at 85% 50%, #295150, transparent 58%),
+    radial-gradient(ellipse at 10% 50%, #534058, transparent 50%), #101927;
+}
+#route b {
+  text-align: center;
+  width: 108px;
+}
+#route b:before {
+  display: block;
+  content: "";
+  margin: 0 auto 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #eead80, #875371 52%, #28273e 75%);
+  box-shadow: inset -6px -4px 10px #13182b99;
+}
+#route b:last-child:before {
+  background: linear-gradient(140deg, #c7e9be, #448e91 48%, #254259 77%);
+}
+#route i {
+  flex: 1;
+  border-top: 2px dashed #90ccc0;
+}
+#route:not(.remote) b:first-child:before,
+#route.remote b:last-child:before {
+  outline: 2px solid #ffcb98;
+  outline-offset: 3px;
+}

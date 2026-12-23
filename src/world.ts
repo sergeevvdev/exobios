@@ -56,6 +56,7 @@ export function move(
   angle: number,
   free: boolean,
   obstacles: (Point & { r: number })[] = [],
+  remote = false,
 ) {
   const scale =
     ((free ? 8 : 3.6) * step) / Math.max(1, Math.hypot(right, back));
@@ -66,7 +67,7 @@ export function move(
   p.z = clamp(p.z + scale * (back * c - right * s));
   if (free) return;
   for (let pass = 0; pass < 3; pass++) {
-    for (const group of [rocks, obstacles])
+    for (const group of [geology(remote), obstacles])
       for (const b of group) {
         const dx = p.x - b.x,
           dz = p.z - b.z,
@@ -81,4 +82,37 @@ export function move(
         p.z = clamp(b.z + dz * k);
       }
   }
+}
+
+// Hand-placed reefs leave a clear central landing strip.
+export const rig = fromView(2.6, -2.3);
+export const reefs = [
+  [-4, -2.7, 0.95],
+  [-5, -4, 1.05],
+  [-3.4, 3, 0.83],
+  [0.4, 4, 1.24],
+  [1.4, -5, 1.15],
+  [5.8, -3.6, 1.3],
+  [7, -4.6, 0.9],
+  [6, 3.8, 1.2],
+  [-8, 4, 1.4],
+  [-9, -1, 1.2],
+  [-10, -6, 2],
+  [-6, -10, 1.7],
+  [4, -12, 1.8],
+  [10, -9, 2],
+  [13, -3, 1.2],
+  [12, 4, 1.3],
+  [10, 10, 2],
+  [1, 11, 1.5],
+  [-5, 9, 1.8],
+  [-14, 6, 2],
+  [-16, -4, 1.4],
+  [-1, -17, 2],
+  [16, 5, 1.5],
+  [4, 16, 2],
+  [-9, 15, 1.2],
+].map(([u, v, r]) => ({ ...fromView(u, v), r }));
+export function geology(remote: boolean) {
+  return remote ? [...reefs, { ...rig, r: 0.83 }] : rocks;
 }

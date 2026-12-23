@@ -1,4 +1,4 @@
-import { rocks, type Point } from "./world.ts";
+import { rocks, geology, type Point } from "./world.ts";
 import { distance, obstacles } from "./base.ts";
 import type { Game } from "./survival.ts";
 
@@ -77,7 +77,9 @@ export function route(
   reach: number,
   min = 0,
 ) {
-  const map = terrain.slice();
+  const rocks = geology(g.world.remote);
+  const map = g.world.remote ? new Uint8Array(terrain.length) : terrain.slice();
+  if (g.world.remote) for (const r of rocks) block(map, r);
   const solids = obstacles(g);
   for (const obstacle of solids) block(map, obstacle);
   const queue = new Int32Array(map.length),
