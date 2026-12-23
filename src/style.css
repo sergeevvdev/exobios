@@ -593,3 +593,19 @@ body.colony #grid {
     right: 250px;
   }
 }
+#field {
+  white-space: pre-line;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #a7e5d8;
+}
+#field.alarm {
+  color: #ffb39b;
+  border-color: #ee846e;
+}
+@media (max-height: 580px) {
+  #field {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}

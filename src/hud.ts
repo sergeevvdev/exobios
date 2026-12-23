@@ -1,3 +1,4 @@
+import { action, near, threatened } from "./field";
 import { colonyHud } from "./colonyHud";
 import {
   danger,
@@ -346,6 +347,38 @@ export function survivalHud(
     camp.update((free && !inColony()) || paused(), !!p);
     colony.update(free, !!camp.selected, angle);
     showVein();
+    const z = near(game),
+      f = game.field;
+    const threat = threatened(game, "west")
+      ? "west"
+      : threatened(game, "east")
+        ? "east"
+        : null;
+    const lines = [];
+    if (threat) {
+      lines.push(
+        veins[threat].name +
+          " · удар через " +
+          Math.ceil(3 - f[threat].charge) +
+          " с",
+      );
+      lines.push(
+        !free && threat === z && f.ammo
+          ? "Q · Отогнать · " + f.ammo + " зар."
+          : "Выйдите из красного круга",
+      );
+    }
+    if (z && !free && !camp.selected) {
+      if (!f.armor)
+        lines.push(!f.fibers ? "T · Изучить волокна" : "T · Изучить панцирь");
+      else lines.push("Броня · урон −70%");
+      if (f.fibers) lines.push("V · Рез " + (f.quiet ? "мягкий" : "обычный"));
+      if (f[z].repelled)
+        lines.push("Страж вернётся · " + Math.ceil(f[z].repelled) + " с");
+    }
+    show(element("field"), lines.join("\n"));
+    element("field").classList.toggle("alarm", !!threat);
+
     if (p)
       text(
         prompt,
@@ -437,6 +470,12 @@ export function survivalHud(
         return;
       }
       if (camp.key(code)) return;
+      if (!free && ["KeyT", "KeyQ", "KeyV"].includes(code)) {
+        const result = action(game, code);
+        if (result) notify(result);
+        save();
+        return;
+      }
       if (code === "Escape") openMenu();
       if (code === "KeyE") take();
       const index = ["Digit1", "Digit2", "Digit3"].indexOf(code);

@@ -55,10 +55,10 @@ export function settle(ecology: Ecology, seconds: number) {
 }
 
 // One completed extraction produces one unit of alloy and one local impulse.
-export function extract(c: Cell) {
+export function extract(c: Cell, quiet = false) {
   if (c.mined >= reserve) return false;
   c.mined++;
-  c.exposure = Math.min(tuning.exposureLimit, c.exposure + 1);
+  c.exposure = Math.min(tuning.exposureLimit, c.exposure + (quiet ? 0.25 : 1));
   if (c.exposure >= tuning.learningThreshold)
     c.memory = Math.min(1, c.memory + tuning.learning);
   c.stage = response(c);

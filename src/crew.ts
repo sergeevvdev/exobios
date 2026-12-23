@@ -1,3 +1,4 @@
+import { threatened } from "./field.ts";
 import { fromView, type Point } from "./world.ts";
 import type { Game } from "./survival.ts";
 import type { Kind } from "./base.ts";
@@ -77,10 +78,16 @@ export function release(g: Game, id: Id) {
   }
 }
 export function danger(g: Game) {
-  return [g, g.crew.mate].some(
-    (p) =>
-      p &&
-      p.vitals.health > 0 &&
-      (p.vitals.health <= 20 || p.vitals.water <= 20 || p.vitals.oxygen <= 20),
+  return (
+    threatened(g, "west") ||
+    threatened(g, "east") ||
+    [g, g.crew.mate].some(
+      (p) =>
+        p &&
+        p.vitals.health > 0 &&
+        (p.vitals.health <= 20 ||
+          p.vitals.water <= 20 ||
+          p.vitals.oxygen <= 20),
+    )
   );
 }

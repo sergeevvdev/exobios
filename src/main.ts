@@ -1,3 +1,4 @@
+import { fauna } from "./fauna";
 import { veinView } from "./veinView";
 import { veins, zones, reactions } from "./ecology";
 import { outpost } from "./modules";
@@ -51,6 +52,7 @@ const landscape = terrain(scene),
   drawCrew = crewView(scene);
 const props = fieldSupplies(scene);
 const drawBase = outpost(scene);
+const drawFauna = fauna(scene);
 const drawVeins = veinView(scene);
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
 const ray = new T.Raycaster();
@@ -206,6 +208,7 @@ function frame(now: number) {
   const player = hud.game.player;
   const simulated = dt * hud.speed;
   const workers = drawCrew(hud.game, hud.drill, simulated);
+  drawFauna(hud.game, simulated);
   drawVeins(hud.game, workers, simulated);
   landscape.time.value += simulated;
   landscape.clearSites(hud.game.base.sites);

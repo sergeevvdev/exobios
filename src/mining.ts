@@ -40,7 +40,7 @@ export class Drill {
     this.progress += dt / reactions[cell.stage].seconds;
     if (this.progress < 1 - 1e-10) return;
     this.progress = 0;
-    if (extract(cell)) {
+    if (extract(cell, game.field.quiet)) {
       if (cell.mined === reserve) this.cancel();
       return zone;
     }

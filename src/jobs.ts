@@ -212,7 +212,7 @@ function perform(g: Game, j: Job, id: Id) {
   j.progress = 0;
   if (j.type === "mine") {
     const cell = g.ecology[j.zone];
-    if (extract(cell)) j.remaining--;
+    if (extract(cell, g.field.quiet)) j.remaining--;
     if (j.remaining && cell.mined < reserve) return true;
   } else if (j.type === "build") {
     g.base.sites[j.kind] = { ...j.point };

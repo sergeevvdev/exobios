@@ -1,3 +1,4 @@
+import { field, restoreField, defend } from "./field.ts";
 import {
   emptyCrew,
   landings,
@@ -33,7 +34,8 @@ export * from "./supplies.ts";
 const rates = { oxygen: 0.28, water: 0.18, suffocation: 2, dehydration: 1 };
 export function newGame() {
   return {
-    version: 4 as const,
+    version: 5 as const,
+    field: field(),
     crew: emptyCrew(),
     ecology: freshEcology(),
     base: emptyBase(),
@@ -48,11 +50,12 @@ export type Game = ReturnType<typeof newGame>;
 export function advance(game: Game, seconds: number) {
   if (!game.vitals.health) return;
   settle(game.ecology, seconds);
+  defend(game, seconds);
   const { mate, active } = game.crew;
   if (mate?.vitals.health) {
     sustain(game, mate, seconds);
-    if (!mate.vitals.health) release(game, other(game));
   }
+  if (mate && !mate.vitals.health) release(game, other(game));
   sustain(game, game, seconds);
   if (!game.vitals.health) {
     release(game, active);
@@ -127,7 +130,8 @@ export function restore(raw: unknown): Game | null {
     (raw.version !== 1 &&
       raw.version !== 2 &&
       raw.version !== 3 &&
-      raw.version !== 4) ||
+      raw.version !== 4 &&
+      raw.version !== 5) ||
     !record(raw.player) ||
     !record(raw.vitals) ||
     !record(raw.bag)
@@ -162,7 +166,12 @@ export function restore(raw: unknown): Game | null {
     result.ecology = ecology;
   }
   if (raw.version !== 1 && !restoreBase(result, raw.base)) return null;
-  if (raw.version === 4) {
+  if (raw.version === 5) {
+    const f = restoreField(raw.field);
+    if (!f) return null;
+    result.field = f;
+  }
+  if (raw.version >= 4) {
     if (!restoreCrew(result, raw.crew)) return null;
   } else {
     const index = landings.findIndex((p) => clearLanding(result, p));
